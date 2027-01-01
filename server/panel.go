@@ -49,6 +49,9 @@ func (server *Server) api() http.Handler {
 	mux.HandleFunc("DELETE /api/invites/{id}", server.permitted(permitPeople, server.cancelInvite))
 	mux.HandleFunc("GET /api/events", server.permitted(permitActivity, server.listEvents))
 	mux.HandleFunc("PUT /api/organization", server.admin(server.renameOrganization))
+	mux.HandleFunc("GET /api/logo", server.showLogo)
+	mux.HandleFunc("PUT /api/logo", server.admin(server.changeLogo))
+	mux.HandleFunc("DELETE /api/logo", server.admin(server.removeLogo))
 	mux.HandleFunc("PUT /api/two-step", server.permitted(permitSignIn, server.changeTwoStep))
 	mux.HandleFunc("POST /api/providers", server.permitted(permitSignIn, server.addProvider))
 	mux.HandleFunc("PUT /api/providers/{id}/secret", server.permitted(permitSignIn, server.changeProviderSecret))
@@ -67,6 +70,13 @@ func (server *Server) state(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 
+	logo, err := server.queries.LogoHash(request.Context())
+
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		server.fail(writer, "panel: logo", err)
+		return
+	}
+
 	config := server.current().config
 	choices := make([]choice, len(config.Providers))
 
@@ -76,7 +86,7 @@ func (server *Server) state(writer http.ResponseWriter, request *http.Request) {
 
 	body := map[string]any{
 		"setup": server.needsSetup(), "managed": server.managed(), "mode": config.Mode, "organization": config.Organization,
-		"address": server.base.URL, "accounts": config.Accounts, "twoStep": config.TwoStep, "providers": choices, "version": server.version, "me": nil,
+		"address": server.base.URL, "accounts": config.Accounts, "twoStep": config.TwoStep, "providers": choices, "version": server.version, "logo": logo, "me": nil,
 	}
 
 	who, err := server.visitor(request)

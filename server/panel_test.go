@@ -1,8 +1,11 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/png"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -250,6 +253,43 @@ func TestOnlyTheTerminalMakesAdmins(t *testing.T) {
 	}
 
 	boss.call(http.MethodPut, "/api/organization", map[string]any{"name": "Acme"}, http.StatusForbidden)
+}
+
+func TestLogoOnlyTakesSmallPictures(t *testing.T) {
+	panel := newPanel(t, Config{})
+	boss, _ := panel.boss()
+
+	picture := func(side int) string {
+		var drawn bytes.Buffer
+
+		if err := png.Encode(&drawn, image.NewGray(image.Rect(0, 0, side, side))); err != nil {
+			t.Fatal(err)
+		}
+
+		return drawn.String()
+	}
+
+	cases := []struct {
+		name, data string
+		want       int
+	}{
+		{"script", `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`, http.StatusUnprocessableEntity},
+		{"huge", picture(maxLogoSide + 1), http.StatusUnprocessableEntity},
+		{"heavy", strings.Repeat("x", maxLogo+1), http.StatusRequestEntityTooLarge},
+		{"fine", picture(64), http.StatusNoContent},
+	}
+
+	for _, test := range cases {
+		if got := boss.send(http.MethodPut, "/api/logo", test.data, "Cookie", boss.cookie); got.Code != test.want {
+			t.Fatalf("%s: got %d, want %d", test.name, got.Code, test.want)
+		}
+	}
+
+	shown := panel.browser().send(http.MethodGet, "/api/logo", "")
+
+	if shown.Code != http.StatusOK || shown.Header().Get("Content-Type") != "image/png" || shown.Body.String() != picture(64) {
+		t.Fatalf("got %d, want the picture back", shown.Code)
+	}
 }
 
 func TestCodesWorkOnce(t *testing.T) {
