@@ -13,6 +13,8 @@ It has two modes:
 | A device stays signed in for | 90 days without use | 30 days without use |
 | If the SSO can't confirm the person later | 30 days, then sign in again | 12 hours, then sign in again |
 
+Windgate tells each person which one they are entering: **Company · Example** or **Personal · sync.example.com**. Without a server, Windgate can also sync through a Google account, which is always personal.
+
 In both modes each person has their own vault. Shared vaults, permissions by group, key recovery and an audit log are not here yet.
 
 - [Personal guide](docs/personal.md)
@@ -23,7 +25,8 @@ In both modes each person has their own vault. Shared vaults, permissions by gro
 
 | Variable | |
 | --- | --- |
-| `KEEP_MODE` | `personal` by default, or `business`. |
+| `KEEP_MODE` | `personal` or `business`. Required, and Windgate shows it when people sign in. |
+| `KEEP_ORGANIZATION` | Name of the company, shown in Windgate. Required in `business`. |
 | `KEEP_URL` | Public address of the server. Required. |
 | `KEEP_ACCOUNTS` | `true` or `false`, to change what the mode decides. |
 | `KEEP_PROVIDERS` | Short names of your providers, such as `entra,google`. |
