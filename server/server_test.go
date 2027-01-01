@@ -29,6 +29,7 @@ type bench struct {
 	handler http.Handler
 	now     time.Time
 	members *Members
+	server  *Server
 }
 
 func newBench(t *testing.T) *bench {

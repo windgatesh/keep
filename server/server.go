@@ -20,6 +20,10 @@ import (
 const (
 	pathInfo      = "/v1/info"
 	pathVault     = "/v1/vault"
+	pathKey       = "/v1/key"
+	pathTeams     = "/v1/teams"
+	pathTeam      = pathTeams + "/{id}/vault"
+	pathGrants    = pathTeams + "/{id}/grants"
 	pathHealth    = "/healthz"
 	pathDiscovery = "/.well-known/openid-configuration"
 	pathKeys      = "/oauth/keys"
@@ -45,6 +49,7 @@ type Server struct {
 	web      fs.FS
 	log      *slog.Logger
 	now      func() time.Time
+	pool     *sql.DB
 	queries  *gen.Queries
 	accounts *Accounts
 	members  *Members
@@ -72,6 +77,7 @@ func New(ctx context.Context, options Options) (*Server, error) {
 		web:      options.Web,
 		log:      options.Log,
 		now:      options.Now,
+		pool:     options.Pool,
 		queries:  gen.New(options.Pool),
 		accounts: NewAccounts(options.Pool, options.Config.URL),
 		members:  NewMembers(options.Pool, options.Config.URL),
@@ -116,6 +122,12 @@ func (server *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+pathInfo, server.info)
 	mux.HandleFunc("GET "+pathVault, server.getVault)
 	mux.HandleFunc("PUT "+pathVault, server.putVault)
+	mux.HandleFunc("PUT "+pathKey, server.savePersonKey)
+	mux.HandleFunc("GET "+pathTeams, server.sharedTeams)
+	mux.HandleFunc("GET "+pathTeam, server.getTeamVault)
+	mux.HandleFunc("PUT "+pathTeam, server.putTeamVault)
+	mux.HandleFunc("POST "+pathGrants, server.grantTeam)
+	mux.HandleFunc("DELETE "+pathGrants, server.dropGrant)
 	mux.HandleFunc("GET "+pathDiscovery, server.discovery)
 	mux.HandleFunc("GET "+pathKeys, server.publicKeys)
 	mux.HandleFunc("GET "+pathAuthorize, server.authorize)

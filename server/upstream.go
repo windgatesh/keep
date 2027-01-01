@@ -22,6 +22,7 @@ const (
 	authBasic       = "client_secret_basic"
 	scopeProfile    = "profile"
 	scopeEmail      = "email"
+	scopeGroups     = "groups"
 )
 
 var (
@@ -61,6 +62,7 @@ type person struct {
 	name    string
 	email   string
 	refresh string
+	groups  []string
 }
 
 type upstreamClaims struct {
@@ -107,6 +109,10 @@ func (upstream *upstream) connect() (*connection, error) {
 
 	if slices.Contains(extra.Scopes, oidc.ScopeOfflineAccess) {
 		scopes = append(scopes, oidc.ScopeOfflineAccess)
+	}
+
+	if slices.Contains(extra.Scopes, scopeGroups) {
+		scopes = append(scopes, scopeGroups)
 	}
 
 	endpoint := provider.Endpoint()
@@ -193,29 +199,45 @@ func (upstream *upstream) finish(ctx context.Context, code, nonce, verifier stri
 		name:    firstOf(claims.Name, claims.Username, claims.Email, identity.Subject),
 		email:   claims.Email,
 		refresh: token.RefreshToken,
+		groups:  conn.groups(ctx, identity, token),
 	}, nil
 }
 
-func (upstream *upstream) renew(ctx context.Context, refresh string) (string, error) {
+func (upstream *upstream) renew(ctx context.Context, refresh, subject string) (person, error) {
 	conn, err := upstream.connect()
 
 	if err != nil {
-		return "", err
+		return person{}, err
 	}
 
-	token, err := conn.config.TokenSource(oidc.ClientContext(ctx, upstream.client), &oauth2.Token{RefreshToken: refresh}).Token()
+	ctx = oidc.ClientContext(ctx, upstream.client)
+	token, err := conn.config.TokenSource(ctx, &oauth2.Token{RefreshToken: refresh}).Token()
 
 	if answer, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
 		if _, ended := endedCodes[answer.ErrorCode]; ended {
-			return "", errors.Join(errEnded, err)
+			return person{}, errors.Join(errEnded, err)
 		}
 	}
 
 	if err != nil {
-		return "", errors.Join(errUnavailable, err)
+		return person{}, errors.Join(errUnavailable, err)
 	}
 
-	return token.RefreshToken, nil
+	renewed := person{refresh: token.RefreshToken}
+	raw, sent := token.Extra("id_token").(string)
+
+	if !sent {
+		return renewed, nil
+	}
+
+	identity, err := conn.verifier.Verify(ctx, raw)
+
+	if err != nil || identity.Subject != subject {
+		return person{}, errors.Join(errUnavailable, errIdentity, err)
+	}
+
+	renewed.groups = conn.groups(ctx, identity, token)
+	return renewed, nil
 }
 
 func (upstream *upstream) allows(claims upstreamClaims) bool {
@@ -258,6 +280,28 @@ func (connection *connection) claims(ctx context.Context, identity *oidc.IDToken
 	}
 
 	return claims, nil
+}
+
+func (connection *connection) groups(ctx context.Context, identity *oidc.IDToken, token *oauth2.Token) []string {
+	var claims struct {
+		Groups any `json:"groups"`
+	}
+
+	if err := identity.Claims(&claims); err != nil {
+		return nil
+	}
+
+	if claims.Groups != nil || connection.provider.UserInfoEndpoint() == "" {
+		return groupsFrom(claims.Groups)
+	}
+
+	info, err := connection.provider.UserInfo(ctx, oauth2.StaticTokenSource(token))
+
+	if err != nil || info.Subject != identity.Subject || info.Claims(&claims) != nil {
+		return nil
+	}
+
+	return groupsFrom(claims.Groups)
 }
 
 func firstOf(names ...string) string {

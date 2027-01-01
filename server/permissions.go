@@ -13,13 +13,14 @@ const (
 	RoleMember = "member"
 
 	permitPeople   = "people"
+	permitTeams    = "teams"
 	permitSignIn   = "sign-in"
 	permitActivity = "activity"
 
 	permitSeparator = ","
 )
 
-var permits = []string{permitPeople, permitSignIn, permitActivity}
+var permits = []string{permitPeople, permitTeams, permitSignIn, permitActivity}
 
 type visitor struct {
 	ID          string   `json:"id"`

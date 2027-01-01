@@ -34,9 +34,9 @@ export const en = {
   link: { missing: "This link doesn't work", missingText: "Ask for a new one." },
   member: { title: "You're in", text: "Enter this address in Windgate, in Settings › Profile." },
   missing: { title: "Nothing here", open: "Open the panel" },
-  nav: { label: "Panel", account: "Your account", overview: "Overview", people: "People", signIn: "Sign-in", activity: "Activity", settings: "Settings", personal: "Personal" },
+  nav: { label: "Panel", account: "Your account", overview: "Overview", people: "People", teams: "Teams", signIn: "Sign-in", activity: "Activity", settings: "Settings", personal: "Personal" },
   permissions: {
-    title: "Permissions", people: { title: "People", text: "Invite, reset and remove" }, "sign-in": { title: "Sign-in", text: "SSO and two-step" }, activity: { title: "Activity", text: "Who did what" },
+    title: "Permissions", people: { title: "People", text: "Invite, reset and remove" }, teams: { title: "Teams", text: "Who gets which servers" }, "sign-in": { title: "Sign-in", text: "SSO and two-step" }, activity: { title: "Activity", text: "Who did what" },
     makeAdmin: "Make admin", removeAdmin: "Remove admin", terminal: "Only from the terminal of the server:",
   },
   overview: {
@@ -57,6 +57,14 @@ export const en = {
     reset: "Reset password", remove: "Remove", removeSure: "Sure? Their devices stop syncing",
     isAdmin: "{name} is now an admin", isMember: "{name} is now a member", removed: "{name} removed", signedOut: "{name} signed out",
   },
+  teams: {
+    title: "Teams", add: "New team", addTitle: "New team", back: "All teams", create: "Create team", picked: "Picked by hand", group: "{provider} group {group}", who: "Who is in it?",
+    byHand: "People I pick", byHandText: "Add them one by one", byGroup: "An SSO group", byGroupText: "Who joins or leaves it there, does here", groupLabel: "Name of the group",
+    servers: "Servers", keys: "Keys", people: "People", private: "Only the team can see its servers. Add them in Windgate.",
+    use: "Use", edit: "Edit", access: "Access of {name}", waiting: "Gets in when a teammate opens Windgate", addPeople: "Add people", removeOne: "Remove {name}", remove: "Delete team", removeSure: "Sure? Everyone loses its servers",
+    empty: "Nobody yet", none: "No teams yet", noEditor: "Give someone Edit to add servers", emptyGroup: "They appear when they sign in", removed: "{name} deleted", created: "{name} created",
+    counts: { servers: { one: "{count} server", many: "{count} servers" } },
+  },
   signIn: {
     title: "Sign-in", accounts: "Accounts here", accountsOff: "Off",
     twoStep: "Two-step verification", twoStepText: "A code from an app, for the accounts here", disconnect: "Disconnect", disconnectSure: "Sure? Its people lose access",
@@ -67,7 +75,7 @@ export const en = {
   activity: {
     title: "Activity", empty: "Nothing yet.", filters: { all: "All", entry: "Sign-ins", people: "People", security: "Security" }, chart: "Sign-ins, 30 days",
     "signed-in": "{actor} signed in", refused: "{actor} was not allowed in", invited: "{actor} invited {subject}", joined: "{actor} joined", removed: "{actor} removed {subject}", "role-admin": "{actor} made {subject} an admin", "role-member": "{actor} removed {subject} as admin",
-    permissions: "{actor} changed the permissions of {subject}", reset: "{actor} reset the password of {subject}", "signed-out": "{actor} signed out {subject}", connected: "{actor} connected {subject}", disconnected: "{actor} disconnected {subject}", "two-step-on": "{actor} turned on two-step verification", "two-step-off": "{actor} turned off two-step verification",
+    permissions: "{actor} changed the permissions of {subject}", reset: "{actor} reset the password of {subject}", "signed-out": "{actor} signed out {subject}", connected: "{actor} connected {subject}", disconnected: "{actor} disconnected {subject}", "team-created": "{actor} created the team {subject}", "team-deleted": "{actor} deleted the team {subject}", "team-added": "{actor} added to a team: {subject}", "team-left": "{actor} took out of a team: {subject}", "team-access": "{actor} changed the access of {subject}", "two-step-on": "{actor} turned on two-step verification", "two-step-off": "{actor} turned off two-step verification",
   },
   settings: { title: "Settings", connect: "Connect a device", steps: { open: "Open Windgate", profile: "Go to Settings › Profile", enter: "Enter this address" }, people: "People", devices: "Devices", lastSync: "Last sync", company: "Company", logo: "Logo", upload: "Upload logo", change: "Change logo", removeLogo: "Remove", address: "Address", server: "Server", version: "Version", mode: "Mode", modes: { personal: "Personal", business: "Company" }, saved: "Saved" },
 } as const;

@@ -198,7 +198,14 @@ func (server *Server) stillAllowed(writer http.ResponseWriter, ctx context.Conte
 	}
 
 	log := server.log.With(slog.String("provider", upstream.provider.ID))
-	renewed, err := upstream.renew(ctx, session.Upstream)
+	member, err := server.queries.MemberByID(ctx, session.Person)
+
+	if err != nil {
+		server.fail(writer, "token: member", err)
+		return false
+	}
+
+	renewed, err := upstream.renew(ctx, session.Upstream, member.Subject)
 
 	if errors.Is(err, errEnded) {
 		log.Info("token: the provider ended a session", slog.Any("error", err))
@@ -224,8 +231,17 @@ func (server *Server) stillAllowed(writer http.ResponseWriter, ctx context.Conte
 		return false
 	}
 
-	if err := server.queries.SaveUpstream(ctx, gen.SaveUpstreamParams{ID: session.ID, Upstream: renewed}); err != nil {
+	if err := server.queries.SaveUpstream(ctx, gen.SaveUpstreamParams{ID: session.ID, Upstream: renewed.refresh}); err != nil {
 		server.fail(writer, "token: upstream", err)
+		return false
+	}
+
+	if renewed.groups == nil {
+		return true
+	}
+
+	if err := server.followGroups(ctx, upstream, session.Person, renewed.groups); err != nil {
+		server.fail(writer, "token: groups", err)
 		return false
 	}
 

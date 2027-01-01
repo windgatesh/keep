@@ -131,6 +131,15 @@ func (server *Server) callback(writer http.ResponseWriter, request *http.Request
 		return
 	}
 
+	if signedIn.groups != nil {
+		err = server.followGroups(request.Context(), upstream, started.grant.person, signedIn.groups)
+	}
+
+	if err != nil {
+		server.fail(writer, "signin: groups", err)
+		return
+	}
+
 	if started.panel {
 		server.finishPanel(writer, request, started)
 		return
