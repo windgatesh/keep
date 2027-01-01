@@ -1,11 +1,14 @@
 -- name: CreateSession :exec
-INSERT INTO sessions (id, client, person, secret, previous, expires, upstream, checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO sessions (id, client, person, secret, previous, expires, upstream, checked, device, system, version, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: Session :one
 SELECT * FROM sessions WHERE id = ?;
 
+-- name: ListSessions :many
+SELECT id, client, person, device, system, version, seen FROM sessions WHERE expires >= ? ORDER BY seen DESC;
+
 -- name: RotateSession :execrows
-UPDATE sessions SET secret = sqlc.arg(next), previous = sqlc.arg(used), expires = sqlc.arg(expires)
+UPDATE sessions SET secret = sqlc.arg(next), previous = sqlc.arg(used), expires = sqlc.arg(expires), seen = sqlc.arg(seen)
 WHERE id = sqlc.arg(id) AND secret = sqlc.arg(current);
 
 -- name: MoveCheck :execrows

@@ -10,7 +10,7 @@ import (
 )
 
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (id, client, person, secret, previous, expires, upstream, checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO sessions (id, client, person, secret, previous, expires, upstream, checked, device, system, version, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateSessionParams struct {
@@ -22,6 +22,10 @@ type CreateSessionParams struct {
 	Expires  int64
 	Upstream string
 	Checked  int64
+	Device   string
+	System   string
+	Version  string
+	Seen     int64
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
@@ -34,6 +38,10 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.Expires,
 		arg.Upstream,
 		arg.Checked,
+		arg.Device,
+		arg.System,
+		arg.Version,
+		arg.Seen,
 	)
 	return err
 }
@@ -65,6 +73,51 @@ func (q *Queries) DeleteSession(ctx context.Context, id string) error {
 	return err
 }
 
+const listSessions = `-- name: ListSessions :many
+SELECT id, client, person, device, system, version, seen FROM sessions WHERE expires >= ? ORDER BY seen DESC
+`
+
+type ListSessionsRow struct {
+	ID      string
+	Client  string
+	Person  string
+	Device  string
+	System  string
+	Version string
+	Seen    int64
+}
+
+func (q *Queries) ListSessions(ctx context.Context, expires int64) ([]ListSessionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSessions, expires)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSessionsRow
+	for rows.Next() {
+		var i ListSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Client,
+			&i.Person,
+			&i.Device,
+			&i.System,
+			&i.Version,
+			&i.Seen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveCheck = `-- name: MoveCheck :execrows
 UPDATE sessions SET checked = ?1 WHERE id = ?2 AND checked = ?3
 `
@@ -84,14 +137,15 @@ func (q *Queries) MoveCheck(ctx context.Context, arg MoveCheckParams) (int64, er
 }
 
 const rotateSession = `-- name: RotateSession :execrows
-UPDATE sessions SET secret = ?1, previous = ?2, expires = ?3
-WHERE id = ?4 AND secret = ?5
+UPDATE sessions SET secret = ?1, previous = ?2, expires = ?3, seen = ?4
+WHERE id = ?5 AND secret = ?6
 `
 
 type RotateSessionParams struct {
 	Next    []byte
 	Used    []byte
 	Expires int64
+	Seen    int64
 	ID      string
 	Current []byte
 }
@@ -101,6 +155,7 @@ func (q *Queries) RotateSession(ctx context.Context, arg RotateSessionParams) (i
 		arg.Next,
 		arg.Used,
 		arg.Expires,
+		arg.Seen,
 		arg.ID,
 		arg.Current,
 	)
@@ -125,7 +180,7 @@ func (q *Queries) SaveUpstream(ctx context.Context, arg SaveUpstreamParams) erro
 }
 
 const session = `-- name: Session :one
-SELECT id, client, person, secret, previous, expires, upstream, checked FROM sessions WHERE id = ?
+SELECT id, client, person, secret, previous, expires, upstream, checked, device, system, version, seen FROM sessions WHERE id = ?
 `
 
 func (q *Queries) Session(ctx context.Context, id string) (Session, error) {
@@ -140,6 +195,10 @@ func (q *Queries) Session(ctx context.Context, id string) (Session, error) {
 		&i.Expires,
 		&i.Upstream,
 		&i.Checked,
+		&i.Device,
+		&i.System,
+		&i.Version,
+		&i.Seen,
 	)
 	return i, err
 }

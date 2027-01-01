@@ -42,7 +42,7 @@ type tokenResponse struct {
 }
 
 func (server *Server) discovery(writer http.ResponseWriter, _ *http.Request) {
-	base := server.config.URL
+	base := server.base.URL
 
 	respondJSON(writer, http.StatusOK, map[string]any{
 		"issuer":                                         base,
@@ -106,9 +106,13 @@ func (server *Server) exchange(writer http.ResponseWriter, request *http.Request
 		Person:   issued.person,
 		Secret:   digest(secret),
 		Previous: digest(secret),
-		Expires:  server.expiry(issued.client, issued.upstream, now.Add(server.policy.unchecked).Unix()),
+		Expires:  server.expiry(issued.client, issued.upstream, now.Add(server.current().policy.unchecked).Unix()),
 		Upstream: issued.upstream,
 		Checked:  now.Unix(),
+		Device:   label(request.PostFormValue("device_name")),
+		System:   label(request.PostFormValue("device_system")),
+		Version:  label(request.PostFormValue("device_version")),
+		Seen:     now.Unix(),
 	})
 
 	if err != nil {
@@ -116,6 +120,7 @@ func (server *Server) exchange(writer http.ResponseWriter, request *http.Request
 		return
 	}
 
+	server.noteSignIn(ctx, issued.client, issued.person, label(request.PostFormValue("device_name")))
 	server.respondTokens(writer, ctx, issued.client, issued.person, issued.nonce, id+tokenSeparator+secret)
 }
 
@@ -142,6 +147,7 @@ func (server *Server) refresh(writer http.ResponseWriter, request *http.Request)
 		Current: session.Secret,
 		Used:    used,
 		Next:    digest(secret),
+		Seen:    server.now().Unix(),
 		Expires: server.expiry(session.Client, session.Upstream, session.Expires),
 	})
 
@@ -163,13 +169,13 @@ func (server *Server) expiry(client, upstream string, unchecked int64) int64 {
 		return unchecked
 	}
 
-	return server.now().Add(server.policy.session).Unix()
+	return server.now().Add(server.current().policy.session).Unix()
 }
 
 func (server *Server) stillAllowed(writer http.ResponseWriter, ctx context.Context, session gen.Session) bool {
 	now := server.now()
 
-	if session.Client == ClientID || session.Upstream == "" || now.Sub(time.Unix(session.Checked, 0)) < server.policy.check {
+	if session.Client == ClientID || session.Upstream == "" || now.Sub(time.Unix(session.Checked, 0)) < server.current().policy.check {
 		return true
 	}
 
@@ -184,7 +190,13 @@ func (server *Server) stillAllowed(writer http.ResponseWriter, ctx context.Conte
 		return true
 	}
 
-	upstream := server.upstreams[session.Client]
+	upstream := server.current().upstreams[session.Client]
+
+	if upstream == nil {
+		respondError(writer, http.StatusUnauthorized, "invalid_client")
+		return false
+	}
+
 	log := server.log.With(slog.String("provider", upstream.provider.ID))
 	renewed, err := upstream.renew(ctx, session.Upstream)
 
@@ -301,7 +313,7 @@ func (server *Server) respondTokens(writer http.ResponseWriter, ctx context.Cont
 	respondJSON(writer, http.StatusOK, tokenResponse{
 		AccessToken:  signed,
 		TokenType:    strings.TrimSpace(bearerPrefix),
-		ExpiresIn:    int64(server.config.TokenLifetime / time.Second),
+		ExpiresIn:    int64(server.base.TokenLifetime / time.Second),
 		RefreshToken: refresh,
 		IDToken:      signed,
 	})
@@ -317,11 +329,11 @@ func (server *Server) sign(client, person string, profile identity) (string, err
 	now := server.now()
 
 	return jwt.Signed(signer).Claims(jwt.Claims{
-		Issuer:   server.config.URL,
+		Issuer:   server.base.URL,
 		Subject:  person,
 		Audience: jwt.Audience{client},
 		IssuedAt: jwt.NewNumericDate(now),
-		Expiry:   jwt.NewNumericDate(now.Add(server.config.TokenLifetime)),
+		Expiry:   jwt.NewNumericDate(now.Add(server.base.TokenLifetime)),
 	}).Claims(profile).Serialize()
 }
 

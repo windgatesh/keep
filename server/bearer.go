@@ -49,10 +49,10 @@ func (server *Server) owner(writer http.ResponseWriter, request *http.Request) (
 
 func (server *Server) knows(client string) bool {
 	if client == ClientID {
-		return server.config.Accounts
+		return server.current().config.Accounts
 	}
 
-	return server.upstreams[client] != nil
+	return server.current().upstreams[client] != nil
 }
 
 func (server *Server) profile(ctx context.Context, client, id string) (identity, error) {
@@ -62,7 +62,7 @@ func (server *Server) profile(ctx context.Context, client, id string) (identity,
 	}
 
 	account, err := server.queries.AccountByID(ctx, id)
-	return identity{Name: account.Username, Username: account.Username}, err
+	return identity{Name: firstOf(account.Name, account.Username), Username: account.Username, Email: emailOf(account.Username)}, err
 }
 
 func respondUnauthorized(writer http.ResponseWriter) {

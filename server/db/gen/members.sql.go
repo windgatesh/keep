@@ -22,7 +22,7 @@ func (q *Queries) DeleteMember(ctx context.Context, id string) (int64, error) {
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT id, provider, issuer, subject, name, email, created FROM members ORDER BY provider, name
+SELECT id, provider, issuer, subject, name, email, created, role FROM members ORDER BY provider, name
 `
 
 func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
@@ -42,6 +42,7 @@ func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
 			&i.Name,
 			&i.Email,
 			&i.Created,
+			&i.Role,
 		); err != nil {
 			return nil, err
 		}
@@ -57,7 +58,7 @@ func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
 }
 
 const memberByID = `-- name: MemberByID :one
-SELECT id, provider, issuer, subject, name, email, created FROM members WHERE id = ?
+SELECT id, provider, issuer, subject, name, email, created, role FROM members WHERE id = ?
 `
 
 func (q *Queries) MemberByID(ctx context.Context, id string) (Member, error) {
@@ -71,6 +72,7 @@ func (q *Queries) MemberByID(ctx context.Context, id string) (Member, error) {
 		&i.Name,
 		&i.Email,
 		&i.Created,
+		&i.Role,
 	)
 	return i, err
 }
@@ -104,4 +106,21 @@ func (q *Queries) SaveMember(ctx context.Context, arg SaveMemberParams) (string,
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const setMemberRole = `-- name: SetMemberRole :execrows
+UPDATE members SET role = ? WHERE id = ?
+`
+
+type SetMemberRoleParams struct {
+	Role string
+	ID   string
+}
+
+func (q *Queries) SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setMemberRole, arg.Role, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/windgatesh/server/server"
 	"github.com/windgatesh/server/server/db"
+	"github.com/windgatesh/server/web"
 )
 
 const (
@@ -32,6 +33,7 @@ const (
   windgate-server user list                  list the accounts
   windgate-server user add <name>            add an account
   windgate-server user password <name>       change a password and sign out its devices
+  windgate-server user code <name>           forget an authenticator app, to set up another
   windgate-server user role <name> <role>    make an account owner, admin or member
   windgate-server user remove <name>         delete an account and its vault
   windgate-server member list                list who signed in with a provider
@@ -40,7 +42,10 @@ const (
   windgate-server health                     check that the server answers`
 )
 
-var errUsage = errors.New(usage)
+var (
+	errUsage = errors.New(usage)
+	version  = "dev"
+)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -93,7 +98,7 @@ func run(ctx context.Context, args []string) error {
 
 func serve(ctx context.Context, config server.Config, pool *sql.DB) error {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	vaults, err := server.New(ctx, server.Options{Config: config, Pool: pool, Log: log})
+	vaults, err := server.New(ctx, server.Options{Config: config, Pool: pool, Log: log, Web: web.Files(), Version: version})
 
 	if err != nil {
 		return err
@@ -105,7 +110,8 @@ func serve(ctx context.Context, config server.Config, pool *sql.DB) error {
 	go func() { failed <- listener.ListenAndServe() }()
 	go vaults.CheckProviders()
 
-	log.Info("server: ready", slog.String("mode", string(config.Mode)), slog.String("address", config.URL), slog.String("listen", config.Listen))
+	log.Info("server: ready", slog.String("address", config.URL), slog.String("listen", config.Listen))
+	vaults.AnnounceSetup()
 
 	select {
 	case err := <-failed:

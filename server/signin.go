@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const (
@@ -41,6 +43,9 @@ type grant struct {
 
 type loginView struct {
 	Username string
+	Ticket   string
+	Picture  template.URL
+	Secret   string
 	Problem  string
 	Style    string
 }
@@ -54,7 +59,7 @@ func (server *Server) authorize(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 
-	if upstream := server.upstreams[request.URL.Query().Get("client_id")]; upstream != nil {
+	if upstream := server.current().upstreams[request.URL.Query().Get("client_id")]; upstream != nil {
 		server.sendUpstream(writer, request, upstream)
 		return
 	}
@@ -76,6 +81,12 @@ func (server *Server) login(writer http.ResponseWriter, request *http.Request) {
 
 	request.Body = http.MaxBytesReader(writer, request.Body, maxForm)
 	username := request.PostFormValue("username")
+
+	if request.PostFormValue("ticket") != "" {
+		server.loginCode(writer, request)
+		return
+	}
+
 	account, err := server.accounts.verify(request.Context(), username, request.PostFormValue("password"))
 
 	if errors.Is(err, errWrongPassword) {
@@ -93,6 +104,44 @@ func (server *Server) login(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 
+	waiting, needed := server.secondStep(account)
+
+	if needed {
+		server.renderLogin(writer, http.StatusOK, waiting.view(""))
+		return
+	}
+
+	server.finishLogin(writer, request, account)
+}
+
+func (server *Server) loginCode(writer http.ResponseWriter, request *http.Request) {
+	account, waiting, err := server.checkCode(request.Context(), request.PostFormValue("ticket"), request.PostFormValue("code"))
+
+	if errors.Is(err, errWrongCode) {
+		server.renderLogin(writer, http.StatusUnauthorized, waiting.view("That code isn't right"))
+		return
+	}
+
+	if errors.Is(err, errNoTicket) {
+		server.renderLogin(writer, http.StatusUnauthorized, loginView{Problem: "That took too long. Sign in again"})
+		return
+	}
+
+	if errors.Is(err, errTooMany) {
+		server.renderLogin(writer, http.StatusTooManyRequests, waiting.view("Too many attempts. Wait half a minute"))
+		return
+	}
+
+	if err != nil {
+		server.fail(writer, "signin: code", err)
+		return
+	}
+
+	server.finishLogin(writer, request, account)
+}
+
+func (server *Server) finishLogin(writer http.ResponseWriter, request *http.Request, account gen.Account) {
+	query := request.URL.Query()
 	issued := grantFrom(query)
 	issued.person = account.ID
 	server.returnToApp(writer, request, pending{grant: issued, state: query.Get("state")}, url.Values{"code": {server.issueCode(issued)}})
@@ -169,7 +218,7 @@ func (server *Server) renderLogin(writer http.ResponseWriter, status int, view l
 	header.Set(headerCache, noStore)
 	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("X-Content-Type-Options", "nosniff")
-	header.Set("Content-Security-Policy", "default-src 'none'; style-src 'nonce-"+view.Style+"'; base-uri 'none'; frame-ancestors 'none'")
+	header.Set("Content-Security-Policy", "default-src 'none'; style-src 'nonce-"+view.Style+"'; img-src data:; base-uri 'none'; frame-ancestors 'none'")
 	writer.WriteHeader(status)
 	writer.Write(page.Bytes())
 }

@@ -14,6 +14,10 @@ func manageMembers(ctx context.Context, members *server.Members, args []string) 
 		return members.Remove(ctx, args[1])
 	}
 
+	if len(args) == 3 && args[0] == "role" {
+		return members.SetRole(ctx, args[1], args[2])
+	}
+
 	if len(args) != 1 || args[0] != "list" {
 		return errUsage
 	}
@@ -27,7 +31,7 @@ func manageMembers(ctx context.Context, members *server.Members, args []string) 
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 
 	for _, member := range list {
-		fmt.Fprintf(table, "%s\t%s\t%q\t%q\n", member.ID, member.Provider, member.Name, member.Email)
+		fmt.Fprintf(table, "%s\t%s\t%s\t%q\t%q\n", member.ID, member.Provider, member.Role, member.Name, member.Email)
 	}
 
 	return table.Flush()

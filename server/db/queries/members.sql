@@ -11,3 +11,6 @@ SELECT * FROM members ORDER BY provider, name;
 
 -- name: DeleteMember :execrows
 DELETE FROM members WHERE id = ?;
+
+-- name: SetMemberRole :execrows
+UPDATE members SET role = ? WHERE id = ?;

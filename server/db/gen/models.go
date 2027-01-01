@@ -10,6 +10,29 @@ type Account struct {
 	Salt     []byte
 	Password []byte
 	Created  int64
+	Name     string
+	Role     string
+	Totp     []byte
+	TotpStep int64
+}
+
+type Event struct {
+	ID      int64
+	At      int64
+	Actor   string
+	Action  string
+	Subject string
+}
+
+type Link struct {
+	ID      string
+	Secret  []byte
+	Kind    string
+	Account string
+	Email   string
+	Name    string
+	Role    string
+	Expires int64
 }
 
 type Member struct {
@@ -19,6 +42,17 @@ type Member struct {
 	Subject  string
 	Name     string
 	Email    string
+	Created  int64
+	Role     string
+}
+
+type Provider struct {
+	ID       string
+	Name     string
+	Issuer   string
+	ClientID string
+	Secret   string
+	Allow    string
 	Created  int64
 }
 
@@ -36,6 +70,15 @@ type Session struct {
 	Expires  int64
 	Upstream string
 	Checked  int64
+	Device   string
+	System   string
+	Version  string
+	Seen     int64
+}
+
+type Setting struct {
+	Name  string
+	Value string
 }
 
 type Vault struct {
@@ -44,4 +87,11 @@ type Vault struct {
 	Version string
 	Sealed  []byte
 	Updated int64
+}
+
+type Visit struct {
+	Secret  []byte
+	Client  string
+	Person  string
+	Expires int64
 }
