@@ -24,6 +24,11 @@ const (
 	actionConnected    = "connected"
 	actionDisconnected = "disconnected"
 	actionTwoStep      = "two-step-"
+	actionTeamCreated  = "team-created"
+	actionTeamDeleted  = "team-deleted"
+	actionTeamAdded    = "team-added"
+	actionTeamLeft     = "team-left"
+	actionTeamAccess   = "team-access"
 
 	eventLifetime = 90 * 24 * time.Hour
 	maxEvents     = 200

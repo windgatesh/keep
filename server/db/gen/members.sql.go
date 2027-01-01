@@ -22,7 +22,7 @@ func (q *Queries) DeleteMember(ctx context.Context, id string) (int64, error) {
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT id, provider, issuer, subject, name, email, created, role, permissions FROM members ORDER BY provider, name
+SELECT id, provider, issuer, subject, name, email, created, role, permissions, sso_groups FROM members ORDER BY provider, name
 `
 
 func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
@@ -44,6 +44,7 @@ func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
 			&i.Created,
 			&i.Role,
 			&i.Permissions,
+			&i.SsoGroups,
 		); err != nil {
 			return nil, err
 		}
@@ -59,7 +60,7 @@ func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
 }
 
 const memberByID = `-- name: MemberByID :one
-SELECT id, provider, issuer, subject, name, email, created, role, permissions FROM members WHERE id = ?
+SELECT id, provider, issuer, subject, name, email, created, role, permissions, sso_groups FROM members WHERE id = ?
 `
 
 func (q *Queries) MemberByID(ctx context.Context, id string) (Member, error) {
@@ -75,6 +76,7 @@ func (q *Queries) MemberByID(ctx context.Context, id string) (Member, error) {
 		&i.Created,
 		&i.Role,
 		&i.Permissions,
+		&i.SsoGroups,
 	)
 	return i, err
 }

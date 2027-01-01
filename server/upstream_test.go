@@ -138,7 +138,7 @@ func companyBench(t *testing.T, allow ...string) (*bench, *fakeProvider) {
 		t.Fatal(err)
 	}
 
-	bench.handler = server.Handler()
+	bench.server, bench.handler = server, server.Handler()
 	return bench, fake
 }
 

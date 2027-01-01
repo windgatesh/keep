@@ -52,6 +52,12 @@ type Member struct {
 	Created     int64
 	Role        string
 	Permissions string
+	SsoGroups   string
+}
+
+type PersonKey struct {
+	Person string
+	Public []byte
 }
 
 type Provider struct {
@@ -93,6 +99,28 @@ type Sync struct {
 	Hour  int64
 	Count int64
 	Last  int64
+}
+
+type Team struct {
+	ID       string
+	Name     string
+	Provider string
+	Source   string
+	Created  int64
+	Epoch    int64
+	Stale    int64
+	Version  string
+	Sealed   []byte
+	Servers  int64
+	Keys     int64
+}
+
+type TeamPerson struct {
+	Team   string
+	Person string
+	Access string
+	Epoch  int64
+	Sealed []byte
 }
 
 type Vault struct {

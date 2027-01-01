@@ -63,5 +63,9 @@ func (members *Members) Remove(ctx context.Context, id string) error {
 		return fmt.Errorf("members: visits: %w", err)
 	}
 
+	if err := leaveTeams(ctx, members.queries, id); err != nil {
+		return err
+	}
+
 	return members.queries.DeleteVault(ctx, gen.DeleteVaultParams{Issuer: members.issuer, Subject: id})
 }

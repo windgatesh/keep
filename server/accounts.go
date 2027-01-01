@@ -156,6 +156,10 @@ func (accounts *Accounts) Remove(ctx context.Context, username string) error {
 		return fmt.Errorf("accounts: links: %w", err)
 	}
 
+	if err := leaveTeams(ctx, accounts.queries, account.ID); err != nil {
+		return err
+	}
+
 	return accounts.queries.DeleteVault(ctx, gen.DeleteVaultParams{Issuer: accounts.issuer, Subject: account.ID})
 }
 

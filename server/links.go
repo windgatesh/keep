@@ -135,6 +135,18 @@ func (server *Server) resetPassword(writer http.ResponseWriter, request *http.Re
 		return
 	}
 
+	teams, err := server.queries.CountPersonTeams(request.Context(), target.ID)
+
+	if err != nil {
+		server.fail(writer, "links: teams", err)
+		return
+	}
+
+	if teams > 0 && !who.may(permitTeams) {
+		respondError(writer, http.StatusForbidden, "this person is in a team, ask someone who manages teams")
+		return
+	}
+
 	link, ok := server.createLink(writer, request.Context(), gen.CreateLinkParams{ID: rand.Text(), Kind: linkReset, Account: target.ID, Email: target.Email, Name: target.Name, Role: RoleMember}, resetLifetime)
 
 	if !ok {
