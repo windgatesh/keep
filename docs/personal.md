@@ -18,17 +18,17 @@ sync.example.com {
 ## Accounts
 
 ```sh
-docker compose exec sync /windgate-sync user add ana
-docker compose exec sync /windgate-sync user list
-docker compose exec sync /windgate-sync user password ana
-docker compose exec sync /windgate-sync user remove ana
+docker compose exec sync /keep user add ana
+docker compose exec sync /keep user list
+docker compose exec sync /keep user password ana
+docker compose exec sync /keep user remove ana
 ```
 
 Changing a password signs out the devices of that account. Removing an account deletes its vault.
 
 ## Your own SSO
 
-If you already run Keycloak, Authentik or something similar, [add it as a provider](providers.md). To use only that one, set `WINDGATE_SYNC_ACCOUNTS=false`.
+If you already run Keycloak, Authentik or something similar, [add it as a provider](providers.md). To use only that one, set `KEEP_ACCOUNTS=false`.
 
 ## In Windgate
 

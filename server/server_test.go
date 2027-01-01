@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/windgatesh/sync/server/db"
+	"github.com/windgatesh/keep/server/db"
 )
 
 const (

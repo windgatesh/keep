@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/windgatesh/sync/server/db/gen"
+	"github.com/windgatesh/keep/server/db/gen"
 )
 
 const (

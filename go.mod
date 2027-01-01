@@ -1,4 +1,4 @@
-module github.com/windgatesh/sync
+module github.com/windgatesh/keep
 
 go 1.26.12
 

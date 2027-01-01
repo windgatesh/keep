@@ -18,8 +18,8 @@ docker compose up -d --build
 Disable them in your provider. Their devices stop syncing within about 15 minutes, as long as the provider ends their sessions.
 
 ```sh
-docker compose exec sync /windgate-sync member list
-docker compose exec sync /windgate-sync member remove <id>
+docker compose exec sync /keep member list
+docker compose exec sync /keep member remove <id>
 ```
 
 `member remove` signs out all their devices and deletes their vault from the server.
@@ -32,4 +32,4 @@ Each person chooses their own encryption key and the company can't recover it. I
 
 ## Accounts with a password
 
-They are off. `WINDGATE_SYNC_ACCOUNTS=true` turns them on next to the SSO, for example for an external contractor.
+They are off. `KEEP_ACCOUNTS=true` turns them on next to the SSO, for example for an external contractor.

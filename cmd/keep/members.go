@@ -6,7 +6,7 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"github.com/windgatesh/sync/server"
+	"github.com/windgatesh/keep/server"
 )
 
 func manageMembers(ctx context.Context, members *server.Members, args []string) error {

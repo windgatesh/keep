@@ -55,7 +55,7 @@ func migrate(ctx context.Context, pool *sql.DB) error {
 	}
 
 	if applied > len(files) {
-		return fmt.Errorf("db: the data was written by a newer windgate-sync")
+		return fmt.Errorf("db: the data was written by a newer keep")
 	}
 
 	for _, file := range files[applied:] {

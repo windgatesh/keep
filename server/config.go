@@ -13,19 +13,19 @@ import (
 )
 
 const (
-	envMode          = "WINDGATE_SYNC_MODE"
-	envURL           = "WINDGATE_SYNC_URL"
-	envListen        = "WINDGATE_SYNC_LISTEN"
-	envData          = "WINDGATE_SYNC_DATA"
-	envAccounts      = "WINDGATE_SYNC_ACCOUNTS"
-	envProviders     = "WINDGATE_SYNC_PROVIDERS"
-	envProvider      = "WINDGATE_SYNC_PROVIDER_"
+	envMode          = "KEEP_MODE"
+	envURL           = "KEEP_URL"
+	envListen        = "KEEP_LISTEN"
+	envData          = "KEEP_DATA"
+	envAccounts      = "KEEP_ACCOUNTS"
+	envProviders     = "KEEP_PROVIDERS"
+	envProvider      = "KEEP_PROVIDER_"
 	envName          = "_NAME"
 	envIssuer        = "_ISSUER"
 	envClientID      = "_CLIENT_ID"
 	envClientSecret  = "_CLIENT_SECRET"
 	envAllow         = "_ALLOW"
-	envTokenLifetime = "WINDGATE_SYNC_TOKEN_LIFETIME"
+	envTokenLifetime = "KEEP_TOKEN_LIFETIME"
 
 	defaultListen        = ":8080"
 	defaultData          = "data"

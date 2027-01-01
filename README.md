@@ -1,4 +1,4 @@
-# Windgate Sync
+# Windgate Keep
 
 The server that keeps [Windgate](https://github.com/windgatesh/windgate) in sync between devices. You host it. Hosts, passwords and private keys are encrypted on the device with a key that never reaches the server.
 
@@ -23,14 +23,14 @@ In both modes each person has their own vault. Shared vaults, permissions by gro
 
 | Variable | |
 | --- | --- |
-| `WINDGATE_SYNC_MODE` | `personal` by default, or `business`. |
-| `WINDGATE_SYNC_URL` | Public address of the server. Required. |
-| `WINDGATE_SYNC_ACCOUNTS` | `true` or `false`, to change what the mode decides. |
-| `WINDGATE_SYNC_PROVIDERS` | Short names of your providers, such as `entra,google`. |
-| `WINDGATE_SYNC_PROVIDER_<NAME>_…` | `NAME`, `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET` and `ALLOW` of each one. |
-| `WINDGATE_SYNC_LISTEN` | `:8080` by default. |
-| `WINDGATE_SYNC_DATA` | `/data` in the image. |
-| `WINDGATE_SYNC_TOKEN_LIFETIME` | `10m` by default. |
+| `KEEP_MODE` | `personal` by default, or `business`. |
+| `KEEP_URL` | Public address of the server. Required. |
+| `KEEP_ACCOUNTS` | `true` or `false`, to change what the mode decides. |
+| `KEEP_PROVIDERS` | Short names of your providers, such as `entra,google`. |
+| `KEEP_PROVIDER_<NAME>_…` | `NAME`, `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET` and `ALLOW` of each one. |
+| `KEEP_LISTEN` | `:8080` by default. |
+| `KEEP_DATA` | `/data` in the image. |
+| `KEEP_TOKEN_LIFETIME` | `10m` by default. |
 
 ## Backups
 

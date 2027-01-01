@@ -14,28 +14,28 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/windgatesh/sync/server"
-	"github.com/windgatesh/sync/server/db"
+	"github.com/windgatesh/keep/server"
+	"github.com/windgatesh/keep/server/db"
 )
 
 const (
-	databaseName = "windgate-sync.db"
+	databaseName = "keep.db"
 	dataMode     = 0o700
 	readTimeout  = 90 * time.Second
 	headTimeout  = 10 * time.Second
 	stopTimeout  = 10 * time.Second
 	askTimeout   = 3 * time.Second
 
-	usage = `windgate-sync keeps encrypted Windgate vaults.
+	usage = `keep keeps encrypted Windgate vaults.
 
-  windgate-sync                       run the server
-  windgate-sync user list             list the accounts
-  windgate-sync user add <name>       add an account
-  windgate-sync user password <name>  change a password and sign out its devices
-  windgate-sync user remove <name>    delete an account and its vault
-  windgate-sync member list           list who signed in with a provider
-  windgate-sync member remove <id>    sign out a member and delete their vault
-  windgate-sync health                check that the server answers`
+  keep                       run the server
+  keep user list             list the accounts
+  keep user add <name>       add an account
+  keep user password <name>  change a password and sign out its devices
+  keep user remove <name>    delete an account and its vault
+  keep member list           list who signed in with a provider
+  keep member remove <id>    sign out a member and delete their vault
+  keep health                check that the server answers`
 )
 
 var errUsage = errors.New(usage)
@@ -103,7 +103,7 @@ func serve(ctx context.Context, config server.Config, pool *sql.DB) error {
 	go func() { failed <- listener.ListenAndServe() }()
 	go vaults.CheckProviders()
 
-	log.Info("windgate-sync: ready", slog.String("mode", string(config.Mode)), slog.String("address", config.URL), slog.String("listen", config.Listen))
+	log.Info("keep: ready", slog.String("mode", string(config.Mode)), slog.String("address", config.URL), slog.String("listen", config.Listen))
 
 	select {
 	case err := <-failed:
