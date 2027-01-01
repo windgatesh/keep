@@ -18,7 +18,7 @@ If someone loses their phone or password, use **Reset password**. It gives you a
 
 ## The SSO of the company
 
-Register Windgate in your provider, decide there who can use it, and connect it in the setup page or in **Sign-in**. [Providers](providers.md) has the steps for each one. The first person who signs in during the setup is the owner.
+Register Windgate in your provider, decide there who can use it, and connect it in the setup page or in **Sign-in**. [Providers](providers.md) has the steps for each one. The first person who signs in during the setup is the admin.
 
 ## When someone leaves
 
@@ -40,10 +40,10 @@ What their devices already downloaded stays there. Change the passwords and remo
 
 Each person chooses their own encryption key and the company can't recover it. If someone forgets it, their data is only on the devices that already have it.
 
-## If you lose the owner
+## If you lose the admin
 
 ```sh
-docker compose exec sync /windgate-server user role <email> owner
+docker compose exec sync /windgate-server admin add <email>
 ```
 
 With a lost authenticator app, set a new password with `user password <email>` and turn off the second step with `user code <email>`.

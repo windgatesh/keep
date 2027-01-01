@@ -22,7 +22,7 @@ Invite people from the panel. The same works from the terminal:
 
 ```sh
 docker compose exec sync /windgate-server user add ana
-docker compose exec sync /windgate-server user role ana admin
+docker compose exec sync /windgate-server admin add ana
 docker compose exec sync /windgate-server user list
 docker compose exec sync /windgate-server user password ana
 docker compose exec sync /windgate-server user remove ana
