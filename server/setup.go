@@ -31,13 +31,13 @@ type setupInput struct {
 }
 
 func (server *Server) prepareSetup(ctx context.Context) error {
-	owners, err := server.queries.CountOwners(ctx)
+	admins, err := server.queries.CountAdmins(ctx)
 
 	if err != nil {
-		return fmt.Errorf("setup: owners: %w", err)
+		return fmt.Errorf("setup: admins: %w", err)
 	}
 
-	if owners == 0 {
+	if admins == 0 {
 		server.setupCode = rand.Text()[:setupCodeSize]
 	}
 
@@ -56,13 +56,13 @@ func (server *Server) recheckSetup(ctx context.Context) error {
 		return nil
 	}
 
-	owners, err := server.queries.CountOwners(ctx)
+	admins, err := server.queries.CountAdmins(ctx)
 
 	if err != nil {
-		return fmt.Errorf("setup: owners: %w", err)
+		return fmt.Errorf("setup: admins: %w", err)
 	}
 
-	if owners > 0 {
+	if admins > 0 {
 		server.closeSetup()
 	}
 
@@ -150,7 +150,7 @@ func (server *Server) setupAccount(writer http.ResponseWriter, request *http.Req
 	}
 
 	ctx := request.Context()
-	err := server.accounts.create(ctx, email, name, RoleOwner, input.Password)
+	err := server.accounts.create(ctx, email, name, RoleAdmin, input.Password)
 
 	if errors.Is(err, ErrAccountExists) {
 		respondError(writer, http.StatusConflict, err.Error())
@@ -165,7 +165,7 @@ func (server *Server) setupAccount(writer http.ResponseWriter, request *http.Req
 	account, err := server.queries.AccountByName(ctx, email)
 
 	if err != nil {
-		server.fail(writer, "setup: owner", err)
+		server.fail(writer, "setup: admin", err)
 		return
 	}
 
@@ -266,8 +266,8 @@ func (server *Server) finishPanel(writer http.ResponseWriter, request *http.Requ
 	home := "/"
 
 	if started.setup && server.needsSetup() {
-		if _, err := server.queries.SetMemberRole(ctx, gen.SetMemberRoleParams{ID: started.grant.person, Role: RoleOwner}); err != nil {
-			server.fail(writer, "setup: owner", err)
+		if _, err := server.queries.SetMemberRole(ctx, gen.SetMemberRoleParams{ID: started.grant.person, Role: RoleAdmin}); err != nil {
+			server.fail(writer, "setup: admin", err)
 			return
 		}
 

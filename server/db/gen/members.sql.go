@@ -22,7 +22,7 @@ func (q *Queries) DeleteMember(ctx context.Context, id string) (int64, error) {
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT id, provider, issuer, subject, name, email, created, role FROM members ORDER BY provider, name
+SELECT id, provider, issuer, subject, name, email, created, role, permissions FROM members ORDER BY provider, name
 `
 
 func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
@@ -43,6 +43,7 @@ func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
 			&i.Email,
 			&i.Created,
 			&i.Role,
+			&i.Permissions,
 		); err != nil {
 			return nil, err
 		}
@@ -58,7 +59,7 @@ func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
 }
 
 const memberByID = `-- name: MemberByID :one
-SELECT id, provider, issuer, subject, name, email, created, role FROM members WHERE id = ?
+SELECT id, provider, issuer, subject, name, email, created, role, permissions FROM members WHERE id = ?
 `
 
 func (q *Queries) MemberByID(ctx context.Context, id string) (Member, error) {
@@ -73,6 +74,7 @@ func (q *Queries) MemberByID(ctx context.Context, id string) (Member, error) {
 		&i.Email,
 		&i.Created,
 		&i.Role,
+		&i.Permissions,
 	)
 	return i, err
 }
@@ -106,6 +108,23 @@ func (q *Queries) SaveMember(ctx context.Context, arg SaveMemberParams) (string,
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const setMemberPermissions = `-- name: SetMemberPermissions :execrows
+UPDATE members SET permissions = ? WHERE id = ?
+`
+
+type SetMemberPermissionsParams struct {
+	Permissions string
+	ID          string
+}
+
+func (q *Queries) SetMemberPermissions(ctx context.Context, arg SetMemberPermissionsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setMemberPermissions, arg.Permissions, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setMemberRole = `-- name: SetMemberRole :execrows

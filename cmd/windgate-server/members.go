@@ -14,10 +14,6 @@ func manageMembers(ctx context.Context, members *server.Members, args []string) 
 		return members.Remove(ctx, args[1])
 	}
 
-	if len(args) == 3 && args[0] == "role" {
-		return members.SetRole(ctx, args[1], args[2])
-	}
-
 	if len(args) != 1 || args[0] != "list" {
 		return errUsage
 	}

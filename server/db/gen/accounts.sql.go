@@ -10,7 +10,7 @@ import (
 )
 
 const accountByID = `-- name: AccountByID :one
-SELECT id, username, salt, password, created, name, role, totp, totp_step FROM accounts WHERE id = ?
+SELECT id, username, salt, password, created, name, role, totp, totp_step, permissions FROM accounts WHERE id = ?
 `
 
 func (q *Queries) AccountByID(ctx context.Context, id string) (Account, error) {
@@ -26,12 +26,13 @@ func (q *Queries) AccountByID(ctx context.Context, id string) (Account, error) {
 		&i.Role,
 		&i.Totp,
 		&i.TotpStep,
+		&i.Permissions,
 	)
 	return i, err
 }
 
 const accountByName = `-- name: AccountByName :one
-SELECT id, username, salt, password, created, name, role, totp, totp_step FROM accounts WHERE username = ?
+SELECT id, username, salt, password, created, name, role, totp, totp_step, permissions FROM accounts WHERE username = ?
 `
 
 func (q *Queries) AccountByName(ctx context.Context, username string) (Account, error) {
@@ -47,16 +48,17 @@ func (q *Queries) AccountByName(ctx context.Context, username string) (Account, 
 		&i.Role,
 		&i.Totp,
 		&i.TotpStep,
+		&i.Permissions,
 	)
 	return i, err
 }
 
-const countOwners = `-- name: CountOwners :one
-SELECT (SELECT COUNT(*) FROM accounts a WHERE a.role = 'owner') + (SELECT COUNT(*) FROM members m WHERE m.role = 'owner')
+const countAdmins = `-- name: CountAdmins :one
+SELECT (SELECT COUNT(*) FROM accounts a WHERE a.role = 'admin') + (SELECT COUNT(*) FROM members m WHERE m.role = 'admin')
 `
 
-func (q *Queries) CountOwners(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countOwners)
+func (q *Queries) CountAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAdmins)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -108,7 +110,7 @@ func (q *Queries) ForgetCode(ctx context.Context, id string) error {
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, username, salt, password, created, name, role, totp, totp_step FROM accounts ORDER BY username
+SELECT id, username, salt, password, created, name, role, totp, totp_step, permissions FROM accounts ORDER BY username
 `
 
 func (q *Queries) ListAccounts(ctx context.Context) ([]Account, error) {
@@ -130,6 +132,7 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]Account, error) {
 			&i.Role,
 			&i.Totp,
 			&i.TotpStep,
+			&i.Permissions,
 		); err != nil {
 			return nil, err
 		}
@@ -157,6 +160,23 @@ type SaveCodeParams struct {
 
 func (q *Queries) SaveCode(ctx context.Context, arg SaveCodeParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, saveCode, arg.Totp, arg.Step, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setAccountPermissions = `-- name: SetAccountPermissions :execrows
+UPDATE accounts SET permissions = ? WHERE id = ?
+`
+
+type SetAccountPermissionsParams struct {
+	Permissions string
+	ID          string
+}
+
+func (q *Queries) SetAccountPermissions(ctx context.Context, arg SetAccountPermissionsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setAccountPermissions, arg.Permissions, arg.ID)
 	if err != nil {
 		return 0, err
 	}

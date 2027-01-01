@@ -119,21 +119,6 @@ func (accounts *Accounts) ChangePassword(ctx context.Context, username, password
 	return accounts.signOut(ctx, account.ID)
 }
 
-func (accounts *Accounts) SetRole(ctx context.Context, username, role string) error {
-	if _, known := roles[role]; !known {
-		return ErrRole
-	}
-
-	account, err := accounts.find(ctx, username)
-
-	if err != nil {
-		return err
-	}
-
-	_, err = accounts.queries.SetAccountRole(ctx, gen.SetAccountRoleParams{ID: account.ID, Role: role})
-	return err
-}
-
 func (accounts *Accounts) ForgetCode(ctx context.Context, username string) error {
 	account, err := accounts.find(ctx, username)
 

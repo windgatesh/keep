@@ -44,24 +44,6 @@ func (members *Members) List(ctx context.Context) ([]Member, error) {
 	return list, nil
 }
 
-func (members *Members) SetRole(ctx context.Context, id, role string) error {
-	if _, known := roles[role]; !known {
-		return ErrRole
-	}
-
-	changed, err := members.queries.SetMemberRole(ctx, gen.SetMemberRoleParams{ID: id, Role: role})
-
-	if err != nil {
-		return fmt.Errorf("members: role: %w", err)
-	}
-
-	if changed == 0 {
-		return ErrNoMember
-	}
-
-	return nil
-}
-
 func (members *Members) Remove(ctx context.Context, id string) error {
 	removed, err := members.queries.DeleteMember(ctx, id)
 

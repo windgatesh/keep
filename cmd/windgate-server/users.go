@@ -20,10 +20,6 @@ func manageUsers(ctx context.Context, accounts *server.Accounts, args []string) 
 		return listUsers(ctx, accounts)
 	}
 
-	if len(args) == 3 && args[0] == "role" {
-		return accounts.SetRole(ctx, args[1], args[2])
-	}
-
 	if len(args) != 2 {
 		return errUsage
 	}

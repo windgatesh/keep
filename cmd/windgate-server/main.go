@@ -34,11 +34,12 @@ const (
   windgate-server user add <name>            add an account
   windgate-server user password <name>       change a password and sign out its devices
   windgate-server user code <name>           forget an authenticator app, to set up another
-  windgate-server user role <name> <role>    make an account owner, admin or member
   windgate-server user remove <name>         delete an account and its vault
   windgate-server member list                list who signed in with a provider
-  windgate-server member role <id> <role>    make a member owner, admin or member
   windgate-server member remove <id>         sign out a member and delete their vault
+  windgate-server admin list                 list who can change everything
+  windgate-server admin add <email>          make a person admin
+  windgate-server admin remove <email>       take admin away from a person
   windgate-server health                     check that the server answers`
 )
 
@@ -59,7 +60,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
-	if len(args) > 0 && args[0] != "user" && args[0] != "member" && args[0] != "health" {
+	if len(args) > 0 && args[0] != "user" && args[0] != "member" && args[0] != "admin" && args[0] != "health" {
 		return errUsage
 	}
 
@@ -84,6 +85,10 @@ func run(ctx context.Context, args []string) error {
 	}
 
 	defer pool.Close()
+
+	if len(args) > 0 && args[0] == "admin" {
+		return manageAdmins(ctx, server.NewAdmins(pool), args[1:])
+	}
 
 	if len(args) > 0 && args[0] == "member" {
 		return manageMembers(ctx, server.NewMembers(pool, config.URL), args[1:])

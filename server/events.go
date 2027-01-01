@@ -18,6 +18,7 @@ const (
 	actionJoined       = "joined"
 	actionRemoved      = "removed"
 	actionRole         = "role-"
+	actionPermissions  = "permissions"
 	actionReset        = "reset"
 	actionSignedOut    = "signed-out"
 	actionConnected    = "connected"

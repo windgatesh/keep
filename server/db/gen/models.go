@@ -5,15 +5,16 @@
 package gen
 
 type Account struct {
-	ID       string
-	Username string
-	Salt     []byte
-	Password []byte
-	Created  int64
-	Name     string
-	Role     string
-	Totp     []byte
-	TotpStep int64
+	ID          string
+	Username    string
+	Salt        []byte
+	Password    []byte
+	Created     int64
+	Name        string
+	Role        string
+	Totp        []byte
+	TotpStep    int64
+	Permissions string
 }
 
 type Event struct {
@@ -35,15 +36,22 @@ type Link struct {
 	Expires int64
 }
 
+type Logo struct {
+	ID   int64
+	Hash string
+	Data []byte
+}
+
 type Member struct {
-	ID       string
-	Provider string
-	Issuer   string
-	Subject  string
-	Name     string
-	Email    string
-	Created  int64
-	Role     string
+	ID          string
+	Provider    string
+	Issuer      string
+	Subject     string
+	Name        string
+	Email       string
+	Created     int64
+	Role        string
+	Permissions string
 }
 
 type Provider struct {

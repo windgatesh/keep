@@ -23,7 +23,6 @@ func (server *Server) invite(writer http.ResponseWriter, request *http.Request, 
 	var input struct {
 		Name  string `json:"name"`
 		Email string `json:"email"`
-		Role  string `json:"role"`
 	}
 
 	if !readJSON(writer, request, &input) {
@@ -34,15 +33,6 @@ func (server *Server) invite(writer http.ResponseWriter, request *http.Request, 
 
 	if name == "" || checkEmail(email) != nil {
 		respondError(writer, http.StatusUnprocessableEntity, "write a name and a valid email")
-		return
-	}
-
-	if input.Role != RoleAdmin {
-		input.Role = RoleMember
-	}
-
-	if input.Role == RoleAdmin && who.Role != RoleOwner {
-		respondError(writer, http.StatusForbidden, "only the owner can invite admins")
 		return
 	}
 
@@ -57,7 +47,7 @@ func (server *Server) invite(writer http.ResponseWriter, request *http.Request, 
 		return
 	}
 
-	link, ok := server.createLink(writer, ctx, gen.CreateLinkParams{ID: rand.Text(), Kind: linkInvite, Email: email, Name: name, Role: input.Role}, inviteLifetime)
+	link, ok := server.createLink(writer, ctx, gen.CreateLinkParams{ID: rand.Text(), Kind: linkInvite, Email: email, Name: name, Role: RoleMember}, inviteLifetime)
 
 	if !ok {
 		return
@@ -87,8 +77,8 @@ func (server *Server) emailIsFree(writer http.ResponseWriter, ctx context.Contex
 	return true
 }
 
-func (server *Server) renewInvite(writer http.ResponseWriter, request *http.Request, who visitor) {
-	invite, ok := server.findInvite(writer, request, who)
+func (server *Server) renewInvite(writer http.ResponseWriter, request *http.Request, _ visitor) {
+	invite, ok := server.findInvite(writer, request)
 
 	if !ok {
 		return
@@ -102,7 +92,7 @@ func (server *Server) renewInvite(writer http.ResponseWriter, request *http.Requ
 }
 
 func (server *Server) cancelInvite(writer http.ResponseWriter, request *http.Request, who visitor) {
-	invite, ok := server.findInvite(writer, request, who)
+	invite, ok := server.findInvite(writer, request)
 
 	if !ok {
 		return
@@ -117,7 +107,7 @@ func (server *Server) cancelInvite(writer http.ResponseWriter, request *http.Req
 	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (server *Server) findInvite(writer http.ResponseWriter, request *http.Request, who visitor) (gen.Link, bool) {
+func (server *Server) findInvite(writer http.ResponseWriter, request *http.Request) (gen.Link, bool) {
 	invite, err := server.queries.LinkByID(request.Context(), gen.LinkByIDParams{ID: request.PathValue("id"), Kind: linkInvite})
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -127,11 +117,6 @@ func (server *Server) findInvite(writer http.ResponseWriter, request *http.Reque
 
 	if err != nil {
 		server.fail(writer, "links: find", err)
-		return gen.Link{}, false
-	}
-
-	if !who.manages(visitor{Role: invite.Role}) {
-		respondError(writer, http.StatusForbidden, "only the owner can do this")
 		return gen.Link{}, false
 	}
 
@@ -150,7 +135,7 @@ func (server *Server) resetPassword(writer http.ResponseWriter, request *http.Re
 		return
 	}
 
-	link, ok := server.createLink(writer, request.Context(), gen.CreateLinkParams{ID: rand.Text(), Kind: linkReset, Account: target.ID, Email: target.Email, Name: target.Name, Role: target.Role}, resetLifetime)
+	link, ok := server.createLink(writer, request.Context(), gen.CreateLinkParams{ID: rand.Text(), Kind: linkReset, Account: target.ID, Email: target.Email, Name: target.Name, Role: RoleMember}, resetLifetime)
 
 	if !ok {
 		return

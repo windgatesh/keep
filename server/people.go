@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-
-	"github.com/windgatesh/server/server/db/gen"
 )
 
 type device struct {
@@ -19,15 +17,16 @@ type device struct {
 }
 
 type listed struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Email    string   `json:"email"`
-	Role     string   `json:"role"`
-	Provider string   `json:"provider"`
-	Managed  bool     `json:"managed"`
-	Invited  bool     `json:"invited"`
-	Expires  int64    `json:"expires"`
-	Devices  []device `json:"devices"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Email       string   `json:"email"`
+	Admin       bool     `json:"admin"`
+	Permissions []string `json:"permissions"`
+	Provider    string   `json:"provider"`
+	Managed     bool     `json:"managed"`
+	Invited     bool     `json:"invited"`
+	Expires     int64    `json:"expires"`
+	Devices     []device `json:"devices"`
 }
 
 func (server *Server) listPeople(writer http.ResponseWriter, request *http.Request, who visitor) {
@@ -69,17 +68,17 @@ func (server *Server) everyone(ctx context.Context, who visitor) ([]listed, erro
 	people := []listed{}
 
 	for _, account := range accounts {
-		target := visitor{ID: account.ID, Role: account.Role}
-		people = append(people, listed{ID: account.ID, Name: firstOf(account.Name, account.Username), Email: account.Username, Role: account.Role, Managed: who.manages(target), Devices: devices[account.ID]})
+		target := visitor{ID: account.ID, Admin: account.Role == RoleAdmin, Permissions: parsePermits(account.Permissions)}
+		people = append(people, listed{ID: account.ID, Name: firstOf(account.Name, account.Username), Email: account.Username, Admin: target.Admin, Permissions: target.Permissions, Managed: who.manages(target), Devices: devices[account.ID]})
 	}
 
 	for _, member := range members {
-		target := visitor{ID: member.ID, Role: member.Role}
-		people = append(people, listed{ID: member.ID, Name: member.Name, Email: member.Email, Role: member.Role, Provider: server.providerName(member.Provider), Managed: who.manages(target), Devices: devices[member.ID]})
+		target := visitor{ID: member.ID, Admin: member.Role == RoleAdmin, Permissions: parsePermits(member.Permissions)}
+		people = append(people, listed{ID: member.ID, Name: member.Name, Email: member.Email, Admin: target.Admin, Permissions: target.Permissions, Provider: server.providerName(member.Provider), Managed: who.manages(target), Devices: devices[member.ID]})
 	}
 
 	for _, invite := range invites {
-		people = append(people, listed{ID: invite.ID, Name: invite.Name, Email: invite.Email, Role: invite.Role, Managed: who.manages(visitor{Role: invite.Role}), Invited: true, Expires: invite.Expires})
+		people = append(people, listed{ID: invite.ID, Name: invite.Name, Email: invite.Email, Permissions: []string{}, Managed: who.may(permitPeople), Invited: true, Expires: invite.Expires})
 	}
 
 	for index := range people {
@@ -131,56 +130,11 @@ func (server *Server) target(writer http.ResponseWriter, request *http.Request, 
 	}
 
 	if !who.manages(target) {
-		respondError(writer, http.StatusForbidden, "only the owner can do this")
+		respondError(writer, http.StatusForbidden, "you can't change this person from here")
 		return visitor{}, false
 	}
 
 	return target, true
-}
-
-func (server *Server) changeRole(writer http.ResponseWriter, request *http.Request, who visitor) {
-	var input struct {
-		Role string `json:"role"`
-	}
-
-	if !readJSON(writer, request, &input) {
-		return
-	}
-
-	target, ok := server.target(writer, request, who)
-
-	if !ok {
-		return
-	}
-
-	if who.Role != RoleOwner {
-		respondError(writer, http.StatusForbidden, "only the owner can do this")
-		return
-	}
-
-	if input.Role != RoleAdmin && input.Role != RoleMember {
-		respondError(writer, http.StatusUnprocessableEntity, "choose admin or member")
-		return
-	}
-
-	ctx := request.Context()
-	var err error
-
-	if target.client == ClientID {
-		_, err = server.queries.SetAccountRole(ctx, gen.SetAccountRoleParams{ID: target.ID, Role: input.Role})
-	}
-
-	if target.client != ClientID {
-		_, err = server.queries.SetMemberRole(ctx, gen.SetMemberRoleParams{ID: target.ID, Role: input.Role})
-	}
-
-	if err != nil {
-		server.fail(writer, "people: role", err)
-		return
-	}
-
-	server.note(ctx, who.Name, actionRole+input.Role, target.Name)
-	writer.WriteHeader(http.StatusNoContent)
 }
 
 func (server *Server) removePerson(writer http.ResponseWriter, request *http.Request, who visitor) {
@@ -232,7 +186,7 @@ func (server *Server) signOutDevice(writer http.ResponseWriter, request *http.Re
 	}
 
 	if target.ID != who.ID && !who.manages(target) {
-		respondError(writer, http.StatusForbidden, "only the owner can do this")
+		respondError(writer, http.StatusForbidden, "you can't change this person from here")
 		return
 	}
 

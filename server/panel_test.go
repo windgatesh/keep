@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ const bossEmail = "laura@acme.example"
 type panelBench struct {
 	*bench
 	server *Server
+	admins *Admins
 }
 
 type browser struct {
@@ -37,7 +39,7 @@ func newPanel(t *testing.T, config Config) *panelBench {
 
 	t.Cleanup(func() { pool.Close() })
 	config.URL, config.TokenLifetime = testAddress, defaultTokenLifetime
-	panel := &panelBench{bench: &bench{t: t, now: time.Now(), members: NewMembers(pool, testAddress)}}
+	panel := &panelBench{bench: &bench{t: t, now: time.Now(), members: NewMembers(pool, testAddress)}, admins: NewAdmins(pool)}
 	panel.server, err = New(t.Context(), Options{Config: config, Pool: pool, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return panel.now }, Web: fstest.MapFS{pageHome: {Data: []byte("panel")}}})
 
 	if err != nil {
@@ -104,7 +106,7 @@ func (browser *browser) typeCode(step map[string]any, secret []byte, want int) {
 	browser.call(http.MethodPost, "/api/session/code", map[string]any{"ticket": step["ticket"], "code": code}, want)
 }
 
-func (panel *panelBench) owner() (*browser, []byte) {
+func (panel *panelBench) boss() (*browser, []byte) {
 	panel.t.Helper()
 	browser := panel.browser()
 	step := browser.call(http.MethodPost, "/api/setup/account", map[string]any{
@@ -113,13 +115,18 @@ func (panel *panelBench) owner() (*browser, []byte) {
 	return browser, browser.enroll(step)
 }
 
-func (panel *panelBench) join(owner *browser, name, role string) *browser {
+func (panel *panelBench) join(boss *browser, name string, permissions ...string) *browser {
 	panel.t.Helper()
-	link := owner.call(http.MethodPost, "/api/invites", map[string]any{"name": name, "email": strings.ToLower(name) + "@acme.example", "role": role}, http.StatusCreated)["link"]
+	link := boss.call(http.MethodPost, "/api/invites", map[string]any{"name": name, "email": strings.ToLower(name) + "@acme.example"}, http.StatusCreated)["link"]
 	_, token, _ := strings.Cut(link.(string), "#")
 	guest := panel.browser()
 	guest.enroll(guest.call(http.MethodPost, "/api/links/accept", map[string]any{"token": token, "password": testPassword}, http.StatusOK))
 	guest.call(http.MethodPost, "/api/links/accept", map[string]any{"token": token, "password": testPassword}, http.StatusGone)
+
+	if len(permissions) > 0 {
+		boss.call(http.MethodPut, "/api/people/"+boss.id(name)+"/permissions", map[string]any{"permissions": permissions}, http.StatusNoContent)
+	}
+
 	return guest
 }
 
@@ -142,15 +149,15 @@ func TestSetupNeedsTheCodeAndHappensOnce(t *testing.T) {
 	account := map[string]any{"code": "WRONG", "mode": "business", "organization": "Acme", "name": "Eve", "email": "eve@acme.example", "password": testPassword}
 	stranger := panel.browser()
 	stranger.call(http.MethodPost, "/api/setup/account", account, http.StatusForbidden)
-	owner, _ := panel.owner()
+	owner, _ := panel.boss()
 	account["code"] = code
 	stranger.call(http.MethodPost, "/api/setup/account", account, http.StatusForbidden)
 	account["code"] = ""
 	stranger.call(http.MethodPost, "/api/setup/account", account, http.StatusForbidden)
 	state := owner.call(http.MethodGet, "/api/state", nil, http.StatusOK)
 
-	if state["setup"] != false || state["mode"] != "business" || state["organization"] != "Acme" || state["twoStep"] != true || state["me"].(map[string]any)["role"] != RoleOwner {
-		t.Fatalf("got %v, want a finished company server with its owner inside", state)
+	if state["setup"] != false || state["mode"] != "business" || state["organization"] != "Acme" || state["twoStep"] != true || state["me"].(map[string]any)["admin"] != true {
+		t.Fatalf("got %v, want a finished company server with its admin inside", state)
 	}
 }
 
@@ -165,13 +172,13 @@ func TestGuessingTheSetupCodeSlowsDown(t *testing.T) {
 	stranger.call(http.MethodPost, "/api/setup/check", map[string]any{"code": "AAAA-AAAA"}, http.StatusTooManyRequests)
 }
 
-func TestRolesDecideWhoManagesWhom(t *testing.T) {
+func TestPermissionsDecideWhoDoesWhat(t *testing.T) {
 	panel := newPanel(t, Config{})
-	owner, _ := panel.owner()
-	admin, member := panel.join(owner, "Marta", RoleAdmin), panel.join(owner, "Diego", RoleMember)
-	panel.join(owner, "Sara", RoleAdmin)
-	laura, sara, diego, marta := owner.id("Laura"), owner.id("Sara"), owner.id("Diego"), owner.id("Marta")
-	invite := map[string]any{"name": "Eve", "email": "eve@acme.example", "role": RoleAdmin}
+	boss, _ := panel.boss()
+	helper, guard, member := panel.join(boss, "Marta", permitPeople), panel.join(boss, "Nora", permitSignIn), panel.join(boss, "Diego")
+	laura, marta, nora, diego := boss.id("Laura"), boss.id("Marta"), boss.id("Nora"), boss.id("Diego")
+	invite := map[string]any{"name": "Eve", "email": "eve@acme.example"}
+	everything := map[string]any{"permissions": permits, "admin": true}
 
 	cases := []struct {
 		name         string
@@ -183,15 +190,20 @@ func TestRolesDecideWhoManagesWhom(t *testing.T) {
 		{"member lists", member, http.MethodGet, "/api/people", nil, http.StatusForbidden},
 		{"member invites", member, http.MethodPost, "/api/invites", invite, http.StatusForbidden},
 		{"stranger lists", panel.browser(), http.MethodGet, "/api/people", nil, http.StatusUnauthorized},
-		{"admin invites an admin", admin, http.MethodPost, "/api/invites", invite, http.StatusForbidden},
-		{"admin resets the owner", admin, http.MethodPost, "/api/people/" + laura + "/reset", nil, http.StatusForbidden},
-		{"admin removes an admin", admin, http.MethodDelete, "/api/people/" + sara, nil, http.StatusForbidden},
-		{"admin promotes", admin, http.MethodPut, "/api/people/" + diego + "/role", map[string]any{"role": RoleAdmin}, http.StatusForbidden},
-		{"admin removes themself", admin, http.MethodDelete, "/api/people/" + marta, nil, http.StatusForbidden},
-		{"owner removes themself", owner, http.MethodDelete, "/api/people/" + laura, nil, http.StatusForbidden},
-		{"owner makes an owner", owner, http.MethodPut, "/api/people/" + diego + "/role", map[string]any{"role": RoleOwner}, http.StatusUnprocessableEntity},
-		{"admin removes a member", admin, http.MethodDelete, "/api/people/" + diego, nil, http.StatusNoContent},
-		{"owner demotes an admin", owner, http.MethodPut, "/api/people/" + sara + "/role", map[string]any{"role": RoleMember}, http.StatusNoContent},
+		{"helper reads the activity", helper, http.MethodGet, "/api/events", nil, http.StatusForbidden},
+		{"helper turns off two-step", helper, http.MethodPut, "/api/two-step", map[string]any{"on": false}, http.StatusForbidden},
+		{"helper renames the company", helper, http.MethodPut, "/api/organization", map[string]any{"name": "Evil"}, http.StatusForbidden},
+		{"helper resets the admin", helper, http.MethodPost, "/api/people/" + laura + "/reset", nil, http.StatusForbidden},
+		{"helper resets someone with permissions", helper, http.MethodPost, "/api/people/" + nora + "/reset", nil, http.StatusForbidden},
+		{"helper gives permissions", helper, http.MethodPut, "/api/people/" + diego + "/permissions", everything, http.StatusForbidden},
+		{"helper gives themself permissions", helper, http.MethodPut, "/api/people/" + marta + "/permissions", everything, http.StatusForbidden},
+		{"guard invites", guard, http.MethodPost, "/api/invites", invite, http.StatusForbidden},
+		{"guard removes a member", guard, http.MethodDelete, "/api/people/" + diego, nil, http.StatusForbidden},
+		{"guard turns off two-step", guard, http.MethodPut, "/api/two-step", map[string]any{"on": false}, http.StatusNoContent},
+		{"admin removes themself", boss, http.MethodDelete, "/api/people/" + laura, nil, http.StatusForbidden},
+		{"admin uses the old role address", boss, http.MethodPut, "/api/people/" + diego + "/role", map[string]any{"role": RoleAdmin}, http.StatusNotFound},
+		{"admin gives every permission", boss, http.MethodPut, "/api/people/" + nora + "/permissions", everything, http.StatusNoContent},
+		{"helper removes a member", helper, http.MethodDelete, "/api/people/" + diego, nil, http.StatusNoContent},
 	}
 
 	for _, test := range cases {
@@ -204,14 +216,45 @@ func TestRolesDecideWhoManagesWhom(t *testing.T) {
 		})
 	}
 
+	if me := guard.call(http.MethodGet, "/api/state", nil, http.StatusOK)["me"].(map[string]any); me["admin"] != false {
+		t.Fatalf("got %v, want the panel unable to make admins", me)
+	}
+
 	if state := member.call(http.MethodGet, "/api/state", nil, http.StatusOK); state["me"] != nil {
 		t.Fatalf("got %v, want the removed member signed out", state["me"])
 	}
 }
 
+func TestOnlyTheTerminalMakesAdmins(t *testing.T) {
+	panel := newPanel(t, Config{})
+	boss, _ := panel.boss()
+	member, admins, ctx := panel.join(boss, "Diego"), panel.admins, t.Context()
+
+	if err := admins.Remove(ctx, bossEmail); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("got %v, want the last admin kept", err)
+	}
+
+	if err := admins.Add(ctx, "nobody@acme.example"); !errors.Is(err, ErrNoPerson) {
+		t.Fatalf("got %v, want nobody found", err)
+	}
+
+	if err := admins.Add(ctx, "diego@acme.example"); err != nil {
+		t.Fatal(err)
+	}
+
+	member.call(http.MethodPut, "/api/organization", map[string]any{"name": "Acme Labs"}, http.StatusNoContent)
+	boss.call(http.MethodDelete, "/api/people/"+boss.id("Diego"), nil, http.StatusForbidden)
+
+	if err := admins.Remove(ctx, bossEmail); err != nil {
+		t.Fatal(err)
+	}
+
+	boss.call(http.MethodPut, "/api/organization", map[string]any{"name": "Acme"}, http.StatusForbidden)
+}
+
 func TestCodesWorkOnce(t *testing.T) {
 	panel := newPanel(t, Config{})
-	_, secret := panel.owner()
+	_, secret := panel.boss()
 	again := panel.browser()
 	signIn := func() map[string]any {
 		return again.call(http.MethodPost, "/api/session", map[string]any{"email": bossEmail, "password": testPassword}, http.StatusOK)
@@ -238,7 +281,7 @@ func TestKnownCodes(t *testing.T) {
 
 func TestAppSignInAsksForTheCode(t *testing.T) {
 	panel := newPanel(t, Config{})
-	_, secret := panel.owner()
+	_, secret := panel.boss()
 	panel.now = panel.now.Add(totpPeriod * time.Second)
 	answer := panel.form(authorizeLink(nil), url.Values{"username": {bossEmail}, "password": {testPassword}})
 	_, rest, asked := strings.Cut(answer.Body.String(), `name="ticket" value="`)
@@ -270,7 +313,7 @@ func TestAppSignInAsksForTheCode(t *testing.T) {
 
 func TestAppSignInShowsThePictureBeforeTheCode(t *testing.T) {
 	panel := newPanel(t, Config{})
-	panel.owner()
+	panel.boss()
 
 	if err := panel.server.accounts.Add(t.Context(), "elena@acme.example", testPassword); err != nil {
 		t.Fatal(err)
@@ -305,8 +348,8 @@ func TestAppSignInShowsThePictureBeforeTheCode(t *testing.T) {
 
 func TestResetLinkReplacesPasswordAndCode(t *testing.T) {
 	panel := newPanel(t, Config{})
-	owner, _ := panel.owner()
-	member := panel.join(owner, "Diego", RoleMember)
+	owner, _ := panel.boss()
+	member := panel.join(owner, "Diego")
 	link := owner.call(http.MethodPost, "/api/people/"+owner.id("Diego")+"/reset", nil, http.StatusCreated)["link"]
 	_, token, _ := strings.Cut(link.(string), "#")
 	back := panel.browser()
@@ -321,7 +364,7 @@ func TestResetLinkReplacesPasswordAndCode(t *testing.T) {
 
 func TestInvitesExpire(t *testing.T) {
 	panel := newPanel(t, Config{})
-	owner, _ := panel.owner()
+	owner, _ := panel.boss()
 	link := owner.call(http.MethodPost, "/api/invites", map[string]any{"name": "Diego", "email": "diego@acme.example"}, http.StatusCreated)["link"]
 	_, token, _ := strings.Cut(link.(string), "#")
 	guest := panel.browser()
@@ -333,7 +376,7 @@ func TestInvitesExpire(t *testing.T) {
 
 func TestOtherSitesCannotUseThePanel(t *testing.T) {
 	panel := newPanel(t, Config{})
-	owner, _ := panel.owner()
+	owner, _ := panel.boss()
 	answer := owner.send(http.MethodPut, "/api/two-step", `{"on":false}`, "Cookie", owner.cookie, "Origin", "https://evil.example")
 
 	if answer.Code != http.StatusForbidden {
@@ -365,8 +408,8 @@ func TestSetupThroughTheCompanyProvider(t *testing.T) {
 	first.keep(back)
 	state := first.call(http.MethodGet, "/api/state", nil, http.StatusOK)
 
-	if back.Header().Get("Location") != pathReady || state["setup"] != false || state["me"].(map[string]any)["role"] != RoleOwner {
-		t.Fatalf("got %q and %v, want the first person to be the owner", back.Header().Get("Location"), state)
+	if back.Header().Get("Location") != pathReady || state["setup"] != false || state["me"].(map[string]any)["admin"] != true {
+		t.Fatalf("got %q and %v, want the first person to be admin", back.Header().Get("Location"), state)
 	}
 
 	first.call(http.MethodDelete, "/api/providers/company", nil, http.StatusConflict)
@@ -374,7 +417,7 @@ func TestSetupThroughTheCompanyProvider(t *testing.T) {
 
 func TestRemovedProviderClosesItsDoor(t *testing.T) {
 	panel := newPanel(t, Config{})
-	owner, _ := panel.owner()
+	owner, _ := panel.boss()
 	fake := newFakeProvider(t)
 	fake.now = func() time.Time { return panel.now }
 	owner.call(http.MethodPost, "/api/providers", map[string]any{"name": "Company", "issuer": fake.URL, "clientId": "at-company", "secret": companySecret}, http.StatusCreated)
@@ -390,7 +433,7 @@ func TestRemovedProviderClosesItsDoor(t *testing.T) {
 	}
 }
 
-func TestManagedServerOnlyAsksForTheOwner(t *testing.T) {
+func TestManagedServerOnlyAsksForTheAdmin(t *testing.T) {
 	panel := newPanel(t, Config{Mode: Business, Organization: "Acme", Accounts: true})
 	owner := panel.browser()
 	owner.call(http.MethodPost, "/api/setup/account", map[string]any{"code": panel.server.setupCode, "mode": "personal", "name": "Laura", "email": bossEmail, "password": testPassword}, http.StatusOK)
@@ -422,7 +465,7 @@ func TestPagesAllowOnlyTheirOwnScripts(t *testing.T) {
 
 func TestEachSyncIsCountedOnceAndForgottenLater(t *testing.T) {
 	panel := newPanel(t, Config{})
-	owner, secret := panel.owner()
+	owner, secret := panel.boss()
 	panel.now = panel.now.Truncate(time.Hour).Add(time.Hour)
 	step := panel.form(authorizeLink(nil), url.Values{"username": {bossEmail}, "password": {testPassword}})
 	_, rest, _ := strings.Cut(step.Body.String(), `name="ticket" value="`)

@@ -15,10 +15,6 @@ import (
 )
 
 const (
-	RoleOwner  = "owner"
-	RoleAdmin  = "admin"
-	RoleMember = "member"
-
 	pathAPI       = "/api/"
 	pathLogin     = "/login"
 	pathSetup     = "/setup"
@@ -28,28 +24,7 @@ const (
 	hostPrefix    = "__Host-"
 )
 
-var (
-	ErrRole  = errors.New("the role must be owner, admin or member")
-	errEmail = errors.New("that email isn't valid")
-
-	roles = map[string]struct{}{RoleOwner: {}, RoleAdmin: {}, RoleMember: {}}
-)
-
-type visitor struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Email  string `json:"email"`
-	Role   string `json:"role"`
-	client string
-}
-
-func (who visitor) runs() bool {
-	return who.Role == RoleOwner || who.Role == RoleAdmin
-}
-
-func (who visitor) manages(target visitor) bool {
-	return target.ID != who.ID && target.Role != RoleOwner && (who.Role == RoleOwner || (who.Role == RoleAdmin && target.Role == RoleMember))
-}
+var errEmail = errors.New("that email isn't valid")
 
 func (server *Server) api() http.Handler {
 	mux := http.NewServeMux()
@@ -63,21 +38,21 @@ func (server *Server) api() http.Handler {
 	mux.HandleFunc("DELETE /api/session", server.signOut)
 	mux.HandleFunc("POST /api/links/open", server.openLink)
 	mux.HandleFunc("POST /api/links/accept", server.acceptLink)
-	mux.HandleFunc("GET /api/overview", server.admin(server.overview))
-	mux.HandleFunc("GET /api/people", server.admin(server.listPeople))
-	mux.HandleFunc("PUT /api/people/{id}/role", server.admin(server.changeRole))
-	mux.HandleFunc("POST /api/people/{id}/reset", server.admin(server.resetPassword))
-	mux.HandleFunc("DELETE /api/people/{id}", server.admin(server.removePerson))
-	mux.HandleFunc("DELETE /api/devices/{id}", server.admin(server.signOutDevice))
-	mux.HandleFunc("POST /api/invites", server.admin(server.invite))
-	mux.HandleFunc("POST /api/invites/{id}/link", server.admin(server.renewInvite))
-	mux.HandleFunc("DELETE /api/invites/{id}", server.admin(server.cancelInvite))
-	mux.HandleFunc("GET /api/events", server.admin(server.listEvents))
+	mux.HandleFunc("GET /api/overview", server.inside(server.overview))
+	mux.HandleFunc("GET /api/people", server.inside(server.listPeople))
+	mux.HandleFunc("PUT /api/people/{id}/permissions", server.admin(server.changePermissions))
+	mux.HandleFunc("POST /api/people/{id}/reset", server.permitted(permitPeople, server.resetPassword))
+	mux.HandleFunc("DELETE /api/people/{id}", server.permitted(permitPeople, server.removePerson))
+	mux.HandleFunc("DELETE /api/devices/{id}", server.inside(server.signOutDevice))
+	mux.HandleFunc("POST /api/invites", server.permitted(permitPeople, server.invite))
+	mux.HandleFunc("POST /api/invites/{id}/link", server.permitted(permitPeople, server.renewInvite))
+	mux.HandleFunc("DELETE /api/invites/{id}", server.permitted(permitPeople, server.cancelInvite))
+	mux.HandleFunc("GET /api/events", server.permitted(permitActivity, server.listEvents))
 	mux.HandleFunc("PUT /api/organization", server.admin(server.renameOrganization))
-	mux.HandleFunc("PUT /api/two-step", server.admin(server.changeTwoStep))
-	mux.HandleFunc("POST /api/providers", server.admin(server.addProvider))
-	mux.HandleFunc("PUT /api/providers/{id}/secret", server.admin(server.changeProviderSecret))
-	mux.HandleFunc("DELETE /api/providers/{id}", server.admin(server.removeProvider))
+	mux.HandleFunc("PUT /api/two-step", server.permitted(permitSignIn, server.changeTwoStep))
+	mux.HandleFunc("POST /api/providers", server.permitted(permitSignIn, server.addProvider))
+	mux.HandleFunc("PUT /api/providers/{id}/secret", server.permitted(permitSignIn, server.changeProviderSecret))
+	mux.HandleFunc("DELETE /api/providers/{id}", server.permitted(permitSignIn, server.removeProvider))
 	return http.NewCrossOriginProtection().Handler(mux)
 }
 
@@ -118,7 +93,21 @@ func (server *Server) state(writer http.ResponseWriter, request *http.Request) {
 	respondJSON(writer, http.StatusOK, body)
 }
 
-func (server *Server) admin(next func(writer http.ResponseWriter, request *http.Request, who visitor)) http.HandlerFunc {
+type visitorHandler func(writer http.ResponseWriter, request *http.Request, who visitor)
+
+func (server *Server) admin(next visitorHandler) http.HandlerFunc {
+	return server.guard(next, func(who visitor) bool { return who.Admin })
+}
+
+func (server *Server) inside(next visitorHandler) http.HandlerFunc {
+	return server.guard(next, visitor.runs)
+}
+
+func (server *Server) permitted(permission string, next visitorHandler) http.HandlerFunc {
+	return server.guard(next, func(who visitor) bool { return who.may(permission) })
+}
+
+func (server *Server) guard(next visitorHandler, allows func(who visitor) bool) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		who, err := server.visitor(request)
 
@@ -132,8 +121,8 @@ func (server *Server) admin(next func(writer http.ResponseWriter, request *http.
 			return
 		}
 
-		if !who.runs() {
-			respondError(writer, http.StatusForbidden, "only admins can do this")
+		if !allows(who) {
+			respondError(writer, http.StatusForbidden, "you don't have permission to do this")
 			return
 		}
 
@@ -165,7 +154,7 @@ func (server *Server) person(ctx context.Context, id string) (visitor, error) {
 	account, err := server.queries.AccountByID(ctx, id)
 
 	if err == nil {
-		return visitor{ID: account.ID, Name: firstOf(account.Name, account.Username), Email: account.Username, Role: account.Role, client: ClientID}, nil
+		return visitor{ID: account.ID, Name: firstOf(account.Name, account.Username), Email: account.Username, Admin: account.Role == RoleAdmin, Permissions: parsePermits(account.Permissions), client: ClientID}, nil
 	}
 
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -178,7 +167,7 @@ func (server *Server) person(ctx context.Context, id string) (visitor, error) {
 		return visitor{}, err
 	}
 
-	return visitor{ID: member.ID, Name: member.Name, Email: member.Email, Role: member.Role, client: Provider{ID: member.Provider}.client()}, nil
+	return visitor{ID: member.ID, Name: member.Name, Email: member.Email, Admin: member.Role == RoleAdmin, Permissions: parsePermits(member.Permissions), client: Provider{ID: member.Provider}.client()}, nil
 }
 
 func (server *Server) signIn(writer http.ResponseWriter, request *http.Request) {
