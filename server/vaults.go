@@ -40,6 +40,7 @@ func (server *Server) getVault(writer http.ResponseWriter, request *http.Request
 		return
 	}
 
+	server.countSync(request.Context())
 	writer.Header().Set(headerETag, strconv.Quote(saved.Version))
 	writer.Header().Set(headerCache, noStore)
 	writer.Header().Set(headerContentType, typeSealed)
@@ -91,6 +92,10 @@ func (server *Server) putVault(writer http.ResponseWriter, request *http.Request
 	if saved == 0 {
 		respondError(writer, http.StatusPreconditionFailed, "another device synced first")
 		return
+	}
+
+	if creating {
+		server.countSync(request.Context())
 	}
 
 	writer.Header().Set(headerETag, strconv.Quote(version))

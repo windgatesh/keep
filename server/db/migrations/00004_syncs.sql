@@ -1,0 +1,5 @@
+CREATE TABLE syncs (
+    hour  INTEGER PRIMARY KEY,
+    count INTEGER NOT NULL,
+    last  INTEGER NOT NULL
+);

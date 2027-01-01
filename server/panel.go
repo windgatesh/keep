@@ -63,6 +63,7 @@ func (server *Server) api() http.Handler {
 	mux.HandleFunc("DELETE /api/session", server.signOut)
 	mux.HandleFunc("POST /api/links/open", server.openLink)
 	mux.HandleFunc("POST /api/links/accept", server.acceptLink)
+	mux.HandleFunc("GET /api/overview", server.admin(server.overview))
 	mux.HandleFunc("GET /api/people", server.admin(server.listPeople))
 	mux.HandleFunc("PUT /api/people/{id}/role", server.admin(server.changeRole))
 	mux.HandleFunc("POST /api/people/{id}/reset", server.admin(server.resetPassword))

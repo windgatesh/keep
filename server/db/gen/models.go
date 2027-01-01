@@ -81,6 +81,12 @@ type Setting struct {
 	Value string
 }
 
+type Sync struct {
+	Hour  int64
+	Count int64
+	Last  int64
+}
+
 type Vault struct {
 	Issuer  string
 	Subject string
