@@ -32,11 +32,12 @@ The same address is the panel, for the admins and the people they choose:
 
 - **Overview**: devices, people, sign-ins, and how many syncs there were each hour. The server only counts them: it doesn't know whose they were or what changed
 - **People**: invite with a link that works once, see devices, sign them out, reset passwords, remove people
+- **Teams**: who gets which servers, picked by hand or from a group of your SSO. Only in company mode
 - **Sign-in**: two-step verification and your SSO
 - **Activity**: who signed in and who changed what
 - **Settings**: name, logo and address
 
-An admin can give each person permission to manage people, manage sign-in or see the activity. Only the terminal makes admins:
+An admin can give each person permission to manage people, manage teams, manage sign-in or see the activity. Only the terminal makes admins:
 
 ```sh
 docker compose exec sync /windgate-server admin add <email>
@@ -45,7 +46,7 @@ docker compose exec sync /windgate-server admin remove <email>
 
 An SSO brings its own second step, so two-step verification is for the accounts of the server.
 
-Each person has their own vault. Shared vaults, permissions by group and key recovery are not here yet.
+Each person has their own vault, and each team shares another one. The server only stores both sealed. Key recovery is not here yet.
 
 - [Personal guide](docs/personal.md)
 - [Business guide](docs/business.md)

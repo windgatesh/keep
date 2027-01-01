@@ -24,6 +24,16 @@ The issuer has to match what the provider announces, down to the last slash. The
 
 `ALLOW` limits who enters, with domains or whole addresses: `example.com,ana@gmail.com`. It only trusts addresses the provider marks as verified.
 
+## Groups for teams
+
+A team can follow a group of your SSO. The server reads the `groups` claim at every sign-in and renewal, so the provider has to send it:
+
+- **Keycloak**: add a **Group Membership** mapper called `groups` to the client
+- **Okta**: add a `groups` claim to the ID token of the app
+- **Authentik**: it sends them in the `profile` scope
+- **Entra ID**: **Token configuration › Add groups claim**. It sends the ID of each group and not its name, so write the ID in the team
+- **Google**: it doesn't send groups. Pick the people by hand
+
 ## Microsoft Entra ID
 
 1. **App registrations › New registration**, for accounts in this organization only. Platform **Web**, with the redirect address.

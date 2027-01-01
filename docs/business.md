@@ -20,6 +20,19 @@ If someone loses their phone or password, use **Reset password**. It gives you a
 
 Register Windgate in your provider, decide there who can use it, and connect it in the setup page or in **Sign-in**. [Providers](providers.md) has the steps for each one. The first person who signs in during the setup is the admin.
 
+## Teams
+
+A team shares servers and SSH keys. Create it in **Teams** and add people by hand, or connect it to a group of your SSO. With a group, people join and leave when the SSO says so.
+
+- **Use**: connect to the servers of the team
+- **Edit**: also add, change and remove them. Give it to at least one person, because the servers are added from the Windgate app and not from the panel
+
+The servers of a team are sealed with a key that only its people have. When someone joins, the app of a teammate hands them the key the next time it syncs, so they may wait a moment.
+
+- When someone leaves, their apps remove the servers of the team on the next sync, and the app of someone with **Edit** changes the key. Change the passwords and SSH keys they used: a person can copy what they could open
+- The server decides who is in each team. Whoever controls the server could add themselves and wait for a key, so protect it and its admins
+- If everybody in a team loses their key, its servers can't be recovered
+
 ## When someone leaves
 
 Remove them in **People**, or from the terminal:
