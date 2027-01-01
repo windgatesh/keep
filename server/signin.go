@@ -24,6 +24,10 @@ const (
 	codeLifetime = time.Minute
 	maxCodes     = 10000
 	maxForm      = 16 << 10
+
+	fieldStep = "step"
+	stepScan  = "scan"
+	tooLong   = "That took too long. Sign in again"
 )
 
 //go:embed login.html
@@ -46,6 +50,7 @@ type loginView struct {
 	Ticket   string
 	Picture  template.URL
 	Secret   string
+	Enrolls  bool
 	Problem  string
 	Style    string
 }
@@ -82,6 +87,11 @@ func (server *Server) login(writer http.ResponseWriter, request *http.Request) {
 	request.Body = http.MaxBytesReader(writer, request.Body, maxForm)
 	username := request.PostFormValue("username")
 
+	if request.PostFormValue(fieldStep) != "" {
+		server.loginStep(writer, request)
+		return
+	}
+
 	if request.PostFormValue("ticket") != "" {
 		server.loginCode(writer, request)
 		return
@@ -107,28 +117,44 @@ func (server *Server) login(writer http.ResponseWriter, request *http.Request) {
 	waiting, needed := server.secondStep(account)
 
 	if needed {
-		server.renderLogin(writer, http.StatusOK, waiting.view(""))
+		server.renderLogin(writer, http.StatusOK, waiting.view())
 		return
 	}
 
 	server.finishLogin(writer, request, account)
 }
 
+func (server *Server) loginStep(writer http.ResponseWriter, request *http.Request) {
+	waiting, found := server.openTicket(request.PostFormValue("ticket"))
+
+	if !found {
+		server.renderLogin(writer, http.StatusUnauthorized, loginView{Problem: tooLong})
+		return
+	}
+
+	if request.PostFormValue(fieldStep) == stepScan {
+		server.renderLogin(writer, http.StatusOK, waiting.view())
+		return
+	}
+
+	server.renderLogin(writer, http.StatusOK, waiting.codeView(""))
+}
+
 func (server *Server) loginCode(writer http.ResponseWriter, request *http.Request) {
 	account, waiting, err := server.checkCode(request.Context(), request.PostFormValue("ticket"), request.PostFormValue("code"))
 
 	if errors.Is(err, errWrongCode) {
-		server.renderLogin(writer, http.StatusUnauthorized, waiting.view("That code isn't right"))
+		server.renderLogin(writer, http.StatusUnauthorized, waiting.codeView("That code isn't right"))
 		return
 	}
 
 	if errors.Is(err, errNoTicket) {
-		server.renderLogin(writer, http.StatusUnauthorized, loginView{Problem: "That took too long. Sign in again"})
+		server.renderLogin(writer, http.StatusUnauthorized, loginView{Problem: tooLong})
 		return
 	}
 
 	if errors.Is(err, errTooMany) {
-		server.renderLogin(writer, http.StatusTooManyRequests, waiting.view("Too many attempts. Wait half a minute"))
+		server.renderLogin(writer, http.StatusTooManyRequests, waiting.codeView("Too many attempts. Wait half a minute"))
 		return
 	}
 

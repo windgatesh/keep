@@ -268,6 +268,41 @@ func TestAppSignInAsksForTheCode(t *testing.T) {
 	}
 }
 
+func TestAppSignInShowsThePictureBeforeTheCode(t *testing.T) {
+	panel := newPanel(t, Config{})
+	panel.owner()
+
+	if err := panel.server.accounts.Add(t.Context(), "elena@acme.example", testPassword); err != nil {
+		t.Fatal(err)
+	}
+
+	scan := panel.form(authorizeLink(nil), url.Values{"username": {"elena@acme.example"}, "password": {testPassword}})
+	_, rest, _ := strings.Cut(scan.Body.String(), `name="ticket" value="`)
+	ticket, _, _ := strings.Cut(rest, `"`)
+
+	tests := []struct {
+		name            string
+		form            url.Values
+		status          int
+		picture, typing bool
+	}{
+		{"continue", url.Values{"ticket": {ticket}, "step": {"code"}}, http.StatusOK, false, true},
+		{"wrong code", url.Values{"ticket": {ticket}, "code": {"000"}}, http.StatusUnauthorized, false, true},
+		{"back", url.Values{"ticket": {ticket}, "step": {"scan"}}, http.StatusOK, true, false},
+		{"unknown ticket", url.Values{"ticket": {"other"}, "step": {"code"}}, http.StatusUnauthorized, false, false},
+	}
+
+	for _, test := range tests {
+		answer := panel.form(authorizeLink(nil), test.form)
+		page := answer.Body.String()
+		picture, typing := strings.Contains(page, `alt="QR code"`), strings.Contains(page, `name="code"`)
+
+		if answer.Code != test.status || picture != test.picture || typing != test.typing {
+			t.Errorf("%s: got %d, picture %t, code %t, want %d, %t, %t", test.name, answer.Code, picture, typing, test.status, test.picture, test.typing)
+		}
+	}
+}
+
 func TestResetLinkReplacesPasswordAndCode(t *testing.T) {
 	panel := newPanel(t, Config{})
 	owner, _ := panel.owner()
@@ -382,5 +417,47 @@ func TestPagesAllowOnlyTheirOwnScripts(t *testing.T) {
 
 	if got := pages.policies["index.html"]; !strings.Contains(got, "'sha256-a4ayc/80/OGda4BO/1o/V0etpOqiLx1JwB5S3beHW0s='") {
 		t.Errorf("got %q, want the hash of the script", got)
+	}
+}
+
+func TestEachSyncIsCountedOnceAndForgottenLater(t *testing.T) {
+	panel := newPanel(t, Config{})
+	owner, secret := panel.owner()
+	panel.now = panel.now.Truncate(time.Hour).Add(time.Hour)
+	step := panel.form(authorizeLink(nil), url.Values{"username": {bossEmail}, "password": {testPassword}})
+	_, rest, _ := strings.Cut(step.Body.String(), `name="ticket" value="`)
+	ticket, _, _ := strings.Cut(rest, `"`)
+	entered := panel.form(authorizeLink(nil), url.Values{"ticket": {ticket}, "code": {codeAt(secret, panel.now.Unix()/totpPeriod)}})
+	target, err := url.Parse(entered.Header().Get("Location"))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bearer := bearerPrefix + panel.tokens(panel.exchange(target.Query().Get("code"), testVerifier)).AccessToken
+	read := func() string {
+		return panel.send(http.MethodGet, pathVault, "", "Authorization", bearer).Header().Get(headerETag)
+	}
+	read()
+	panel.send(http.MethodPut, pathVault, "sealed", "Authorization", bearer, headerNoMatch, anyVersion)
+	version := read()
+	panel.send(http.MethodPut, pathVault, "sealed again", "Authorization", bearer, headerMatch, version)
+	answer := owner.call(http.MethodGet, "/api/overview", nil, http.StatusOK)
+	syncs, signIns := answer["syncs"].([]any), answer["signIns"].([]any)
+
+	if len(syncs) != 1 || syncs[0].(map[string]any)["count"] != 2.0 || syncs[0].(map[string]any)["hour"] != float64(panel.now.Unix()) || answer["lastSync"] != float64(panel.now.Unix()) {
+		t.Errorf("got %v, want two syncs in this hour", answer)
+	}
+
+	if len(signIns) != 1 || signIns[0].(map[string]any)["entered"] != 1.0 {
+		t.Errorf("got %v, want one sign-in", signIns)
+	}
+
+	panel.now = panel.now.Add(syncLifetime + 2*time.Hour)
+	panel.server.countSync(t.Context())
+	rows, err := panel.server.queries.ListSyncs(t.Context(), 0)
+
+	if err != nil || len(rows) != 1 {
+		t.Errorf("got %v %v, want only the new hour", rows, err)
 	}
 }

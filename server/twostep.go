@@ -78,12 +78,18 @@ func (server *Server) secondStep(account gen.Account) (ticket, bool) {
 	return opened, true
 }
 
-func (server *Server) checkCode(ctx context.Context, id, code string) (gen.Account, ticket, error) {
+func (server *Server) openTicket(id string) (ticket, bool) {
 	server.mu.Lock()
-	opened, found := server.tickets[id]
-	server.mu.Unlock()
+	defer server.mu.Unlock()
 
-	if !found || server.now().After(opened.expires) {
+	opened, found := server.tickets[id]
+	return opened, found && !server.now().After(opened.expires)
+}
+
+func (server *Server) checkCode(ctx context.Context, id, code string) (gen.Account, ticket, error) {
+	opened, found := server.openTicket(id)
+
+	if !found {
 		return gen.Account{}, ticket{}, errNoTicket
 	}
 
@@ -148,8 +154,12 @@ func (opened ticket) picture() string {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())
 }
 
-func (opened ticket) view(problem string) loginView {
-	return loginView{Ticket: opened.id, Picture: template.URL(opened.picture()), Secret: opened.text(), Problem: problem}
+func (opened ticket) view() loginView {
+	return loginView{Ticket: opened.id, Picture: template.URL(opened.picture()), Secret: opened.text()}
+}
+
+func (opened ticket) codeView(problem string) loginView {
+	return loginView{Ticket: opened.id, Enrolls: opened.enrolls, Problem: problem}
 }
 
 func matchingStep(secret []byte, code string, now time.Time) (int64, bool) {
