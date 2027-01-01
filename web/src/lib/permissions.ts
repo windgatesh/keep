@@ -1,6 +1,6 @@
 import type { Me, Person } from "@/lib/types";
 
-export const permissions = ["people", "sign-in", "activity"] as const;
+export const permissions = ["people", "teams", "sign-in", "activity"] as const;
 
 export type Permission = (typeof permissions)[number];
 

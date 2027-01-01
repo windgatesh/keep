@@ -1,4 +1,4 @@
-import { PiArrowLeftBold, PiArrowUpRightBold, PiBuildingsFill, PiCaretRightBold, PiCheckBold, PiClockCounterClockwiseFill, PiCopyFill, PiCrownSimpleFill, PiDesktopFill, PiDevicesFill, PiEnvelopeSimpleFill, PiEyeFill, PiEyeSlashFill, PiGaugeFill, PiGearSixFill, PiHandWavingFill, PiHouseFill, PiImageFill, PiInfoFill, PiKeyFill, PiLinkBold, PiMagnifyingGlassBold, PiPaperPlaneTiltFill, PiPasswordFill, PiPlugsConnectedFill, PiPlugsFill, PiPlusBold, PiProhibitBold, PiShieldCheckFill, PiShieldSlashFill, PiSignInBold, PiSignInFill, PiSignOutBold, PiSignOutFill, PiSlidersHorizontalFill, PiTerminalWindowFill, PiUserFill, PiUserMinusFill, PiUsersFill, PiXBold } from "react-icons/pi";
+import { PiArrowLeftBold, PiArrowUpRightBold, PiBuildingsFill, PiCaretRightBold, PiCheckBold, PiClockCounterClockwiseFill, PiCopyFill, PiCrownSimpleFill, PiDesktopFill, PiDevicesFill, PiEnvelopeSimpleFill, PiEyeFill, PiEyeSlashFill, PiGaugeFill, PiGearSixFill, PiHandWavingFill, PiHardDrivesFill, PiHouseFill, PiImageFill, PiInfoFill, PiKeyFill, PiLinkBold, PiMagnifyingGlassBold, PiPaperPlaneTiltFill, PiPasswordFill, PiPlugsConnectedFill, PiPlugsFill, PiPlusBold, PiProhibitBold, PiShieldCheckFill, PiShieldSlashFill, PiSignInBold, PiSignInFill, PiSignOutBold, PiSignOutFill, PiSlidersHorizontalFill, PiTerminalWindowFill, PiUserFill, PiUserMinusFill, PiUsersFill, PiUsersThreeFill, PiXBold } from "react-icons/pi";
 import { cn } from "@/lib/cn";
 
 const icons = {
@@ -6,7 +6,7 @@ const icons = {
   plugged: PiPlugsConnectedFill, unplugged: PiPlugsFill, unshield: PiShieldSlashFill, entered: PiSignInFill, left: PiSignOutFill, password: PiPasswordFill, terminal: PiTerminalWindowFill, picture: PiImageFill, outside: PiArrowUpRightBold,
   close: PiXBold, enter: PiSignInBold, next: PiCaretRightBold, activity: PiClockCounterClockwiseFill, add: PiPlusBold, address: PiLinkBold, back: PiArrowLeftBold, check: PiCheckBold,
   company: PiBuildingsFill, copy: PiCopyFill, device: PiDesktopFill, hide: PiEyeSlashFill, home: PiHouseFill, info: PiInfoFill, key: PiKeyFill, leave: PiSignOutBold, mail: PiEnvelopeSimpleFill,
-  overview: PiGaugeFill, people: PiUsersFill, person: PiUserFill, search: PiMagnifyingGlassBold, settings: PiGearSixFill, shield: PiShieldCheckFill, show: PiEyeFill,
+  teams: PiUsersThreeFill, servers: PiHardDrivesFill, overview: PiGaugeFill, people: PiUsersFill, person: PiUserFill, search: PiMagnifyingGlassBold, settings: PiGearSixFill, shield: PiShieldCheckFill, show: PiEyeFill,
 };
 
 export type IconName = keyof typeof icons;

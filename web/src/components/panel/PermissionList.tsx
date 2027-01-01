@@ -11,7 +11,7 @@ import { changePermissions } from "@/lib/people";
 import { adminCommand, permissions, type Permission } from "@/lib/permissions";
 import type { Me, Person } from "@/lib/types";
 
-export const permissionIcons: Record<Permission, IconName> = { people: "people", "sign-in": "key", activity: "activity" };
+export const permissionIcons: Record<Permission, IconName> = { people: "people", teams: "teams", "sign-in": "key", activity: "activity" };
 
 type PermissionListProps = { person: Person; me: Me; onChanged: () => Promise<void> };
 

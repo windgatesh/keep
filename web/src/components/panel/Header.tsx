@@ -13,6 +13,7 @@ import type { Me, ServerState } from "@/lib/types";
 const entries: { href: string; key: string; icon: IconName; business: boolean; permission?: Permission }[] = [
   { href: "/", key: "overview", icon: "overview", business: false },
   { href: "/people", key: "people", icon: "people", business: false },
+  { href: "/teams", key: "teams", icon: "teams", business: true, permission: "teams" },
   { href: "/sign-in", key: "signIn", icon: "key", business: false, permission: "sign-in" },
   { href: "/activity", key: "activity", icon: "activity", business: true, permission: "activity" },
   { href: "/settings", key: "settings", icon: "settings", business: false },

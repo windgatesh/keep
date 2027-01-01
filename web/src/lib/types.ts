@@ -35,5 +35,9 @@ export type Person = {
   devices: Device[];
 };
 
+export type Access = "use" | "edit";
+export type TeamPerson = { id: string; access: Access; waiting: boolean };
+export type Team = { id: string; name: string; provider: string; group: string; servers: number; keys: number; people: TeamPerson[] };
+
 export type ActivityEvent = { id: number; at: number; actor: string; action: string; subject: string };
 export type ProviderInput = { name: string; issuer: string; clientId: string; secret: string; allow: string[] };
