@@ -1,5 +1,5 @@
-import { LuKeyRound } from "react-icons/lu";
 import { SiAuthentik, SiKeycloak, SiOkta } from "react-icons/si";
+import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 import type { Preset } from "@/lib/providers";
 
@@ -32,6 +32,6 @@ export function ProviderIcon({ preset, className }: { preset: Preset; className?
     case "authentik":
       return <SiAuthentik className={style} aria-hidden="true" />;
     default:
-      return <LuKeyRound className={style} aria-hidden="true" />;
+      return <Icon name="key" className={style} />;
   }
 }

@@ -1,20 +1,17 @@
 import { FaApple, FaWindows } from "react-icons/fa6";
-import { LuMonitor } from "react-icons/lu";
 import { SiAndroid, SiUbuntu } from "react-icons/si";
+import { Icon } from "@/components/ui/Icon";
+import { cn } from "@/lib/cn";
+import { familyOf, type Family } from "@/lib/systems";
 
-const icons = [
-  { match: /windows/i, Icon: FaWindows, color: "text-windows" },
-  { match: /mac|ios|ipad|darwin/i, Icon: FaApple, color: "" },
-  { match: /android/i, Icon: SiAndroid, color: "text-android" },
-  { match: /linux|ubuntu|debian|fedora|arch/i, Icon: SiUbuntu, color: "text-linux" },
-];
+const icons: Record<Family, React.ComponentType<{ className?: string; title?: string }>> = { apple: FaApple, windows: FaWindows, linux: SiUbuntu, android: SiAndroid, other: DeviceIcon };
 
-export function SystemIcon({ system }: { system: string }) {
-  const found = icons.find((icon) => icon.match.test(system));
+function DeviceIcon({ className }: { className?: string }) {
+  return <Icon name="device" className={className} />;
+}
 
-  if (!found) {
-    return <LuMonitor className="size-[17px] flex-none text-soft" aria-hidden="true" />;
-  }
+export function SystemIcon({ system, className }: { system: string; className?: string }) {
+  const Glyph = icons[familyOf(system)];
 
-  return <found.Icon className={`size-[17px] flex-none ${found.color}`} title={system} />;
+  return <Glyph className={cn("size-4 flex-none", className)} title={system || undefined} />;
 }

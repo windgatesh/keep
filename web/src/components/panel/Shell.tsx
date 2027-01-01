@@ -1,7 +1,7 @@
 "use client";
 
 import { MemberGate } from "@/components/gate/MemberGate";
-import { Sidebar } from "@/components/panel/Sidebar";
+import { Header } from "@/components/panel/Header";
 import { useRedirect, useServer } from "@/lib/server-state";
 import type { ServerState } from "@/lib/types";
 
@@ -26,14 +26,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  if (state.me.role === "member") {
+  if (!state.me.admin && state.me.permissions.length === 0) {
     return <MemberGate state={state} />;
   }
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
-      <Sidebar state={state} me={state.me} />
-      <main className="min-w-0">{children}</main>
+    <div className="min-h-dvh bg-well">
+      <Header state={state} me={state.me} />
+      <main>{children}</main>
     </div>
   );
 }

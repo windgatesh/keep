@@ -9,7 +9,7 @@ import { Field } from "@/components/ui/Field";
 import { t } from "@/i18n/t";
 import { acceptLink, openLink, type OpenedLink } from "@/lib/links";
 import { minPassword } from "@/lib/rules";
-import { placeName, useServer } from "@/lib/server-state";
+import { useServer } from "@/lib/server-state";
 import type { Step } from "@/lib/types";
 
 export function LinkGate({ kind }: { kind: "invite" | "reset" }) {
@@ -60,26 +60,23 @@ export function LinkGate({ kind }: { kind: "invite" | "reset" }) {
     return null;
   }
 
-  const place = placeName(state);
-
   if (link === "missing") {
-    return <Gate place={place} title={t("link.missing")} text={t("link.missingText")} footer={null} />;
+    return <Gate title={t("link.missing")} text={t("link.missingText")} footer={null} />;
   }
 
   if (step) {
-    return <CodeGate place={place} step={step} onDone={enter} onExpired={() => router.replace("/login")} />;
+    return <CodeGate step={step} onDone={enter} onExpired={() => router.replace("/login")} />;
   }
 
   const invited = kind === "invite";
 
   return (
     <Gate
-      place={place}
       title={invited ? t("invite.title", { name: link.name }) : t("reset.title")}
       text={invited ? t("invite.text", { place: state.organization || t("invite.server") }) : t("reset.text")}
       onSubmit={submit}
       footer={
-        <Button type="submit" tone="strong" disabled={busy || password.length < minPassword}>
+        <Button type="submit" tone="strong" size="large" className="flex-1" disabled={busy || password.length < minPassword}>
           {t(`${kind}.submit`)}
         </Button>
       }

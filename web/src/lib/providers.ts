@@ -9,6 +9,12 @@ export type ProviderDraft = { name: string; address: string; clientId: string; s
 
 export const emptyDraft: ProviderDraft = { name: "", address: "", clientId: "", secret: "", allow: "" };
 
+export const consoles: Partial<Record<Preset, string>> = {
+  microsoft: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+  google: "https://console.cloud.google.com/apis/credentials",
+};
+
+const common: Preset[] = ["google", "microsoft"];
 const googleIssuer = "https://accounts.google.com";
 
 function issuerOf(preset: Preset, address: string): string {
@@ -49,6 +55,16 @@ export function presetOf(name: string): Preset {
   const lower = name.toLowerCase();
 
   return presets.find((preset) => lower.includes(preset)) ?? "other";
+}
+
+export function missingCommon(names: string[]): Preset[] {
+  const connected = names.map(presetOf);
+
+  if (connected.some((preset) => !common.includes(preset))) {
+    return [];
+  }
+
+  return common.filter((preset) => !connected.includes(preset));
 }
 
 export function addProvider(input: ProviderInput) {

@@ -7,6 +7,14 @@ function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+function packed(body: unknown): BodyInit | undefined {
+  if (body === undefined || body instanceof Blob) {
+    return body;
+  }
+
+  return JSON.stringify(body);
+}
+
 async function parse<T>(response: Response): Promise<Answer<T>["data"]> {
   const text = await response.text();
 
@@ -23,7 +31,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   }
 
   try {
-    const response = await fetch(`/api${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
+    const response = await fetch(`/api${path}`, { method, body: packed(body), cache: "no-store" });
     const data = await parse<T>(response);
 
     if (!response.ok && !quiet) {

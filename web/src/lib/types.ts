@@ -1,7 +1,8 @@
-export type Role = "owner" | "admin" | "member";
+import type { Permission } from "@/lib/permissions";
+
 export type Mode = "" | "personal" | "business";
 
-export type Me = { id: string; name: string; email: string; role: Role };
+export type Me = { id: string; name: string; email: string; admin: boolean; permissions: Permission[] };
 export type ProviderChoice = { id: string; name: string };
 
 export type ServerState = {
@@ -14,6 +15,7 @@ export type ServerState = {
   twoStep: boolean;
   providers: ProviderChoice[];
   version: string;
+  logo: string;
   me: Me | null;
 };
 
@@ -24,7 +26,8 @@ export type Person = {
   id: string;
   name: string;
   email: string;
-  role: Role;
+  admin: boolean;
+  permissions: Permission[];
   provider: string;
   managed: boolean;
   invited: boolean;

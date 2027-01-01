@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
-import type { ActivityEvent, Person, Role } from "@/lib/types";
+import type { Permission } from "@/lib/permissions";
+import type { ActivityEvent, Person } from "@/lib/types";
 
 type Link = { link: string };
 
@@ -7,8 +8,8 @@ export function getPeople() {
   return api<{ people: Person[] }>("GET", "/people");
 }
 
-export function invite(name: string, email: string, role: Role) {
-  return api<Link>("POST", "/invites", { name, email, role });
+export function invite(name: string, email: string) {
+  return api<Link>("POST", "/invites", { name, email });
 }
 
 export function renewInvite(id: string) {
@@ -19,8 +20,8 @@ export function cancelInvite(id: string) {
   return api("DELETE", `/invites/${id}`);
 }
 
-export function changeRole(id: string, role: Role) {
-  return api("PUT", `/people/${id}/role`, { role });
+export function changePermissions(id: string, permissions: Permission[]) {
+  return api("PUT", `/people/${id}/permissions`, { permissions });
 }
 
 export function resetPassword(id: string) {
@@ -37,4 +38,14 @@ export function signOutDevice(id: string) {
 
 export function getActivity() {
   return api<{ events: ActivityEvent[] }>("GET", "/events");
+}
+
+export function lastSeen(person: Person): number {
+  return Math.max(0, ...person.devices.map((device) => device.seen));
+}
+
+const recentFor = 24 * 3600;
+
+export function isRecent(seen: number): boolean {
+  return Date.now() / 1000 - seen < recentFor;
 }

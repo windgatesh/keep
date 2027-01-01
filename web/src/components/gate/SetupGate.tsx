@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { CodeGate } from "@/components/gate/CodeGate";
 import { Gate } from "@/components/gate/Gate";
 import { Button } from "@/components/ui/Button";
+import { Choices } from "@/components/ui/Choices";
+import { CodeInput } from "@/components/ui/CodeInput";
 import { CopyLine } from "@/components/ui/CopyLine";
 import { Field, Input } from "@/components/ui/Field";
-import { Options } from "@/components/ui/Options";
+import { Icon } from "@/components/ui/Icon";
 import { ProviderFields } from "@/components/ui/ProviderFields";
 import { ProviderIcon } from "@/components/ui/ProviderIcon";
 import { t } from "@/i18n/t";
@@ -19,13 +21,7 @@ import { checkSetup, setupAccount, setupProvider } from "@/lib/setup";
 import { dropDraft, loadDraft, newDraft, saveDraft, stepsFor, type SetupDraft } from "@/lib/setup-draft";
 import type { ServerState, Step } from "@/lib/types";
 
-const codeSize = 9;
-
-function formatCode(text: string): string {
-  const clean = text.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, codeSize - 1);
-
-  return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
-}
+const codeSize = 8;
 
 export function SetupGate() {
   const { state } = useServer();
@@ -55,6 +51,7 @@ function SetupSteps({ state }: { state: ServerState }) {
   const current = steps[index];
   const choice = { code: draft.code, mode: draft.mode, organization: draft.organization };
   const provider = { ...emptyDraft, ...draft.provider, secret };
+  const place = draft.mode === "business" ? draft.organization.trim() : "";
   const ownProvider = state.providers.find((candidate) => candidate.id === draft.way);
 
   function change(patch: Partial<SetupDraft>) {
@@ -119,7 +116,7 @@ function SetupSteps({ state }: { state: ServerState }) {
   }
 
   if (step) {
-    return <CodeGate place={t("brand")} step={step} onDone={ready} onExpired={() => router.replace("/login")} />;
+    return <CodeGate step={step} place={place} onDone={ready} onExpired={() => router.replace("/login")} />;
   }
 
   if (!state.setup) {
@@ -143,46 +140,50 @@ function SetupSteps({ state }: { state: ServerState }) {
 
   return (
     <Gate
-      place={t("brand")}
       title={title}
+      place={place}
+      steps={{ current: index + 1, total: steps.length }}
       text={described ? t(`setup.${current}.text`) : undefined}
       onSubmit={submit}
       footer={
         <>
-          <Button type="submit" tone="strong" disabled={busy || !complete[current]}>
+          {index > 0 && (
+            <Button size="large" onClick={back}>
+              {t("common.back")}
+            </Button>
+          )}
+          <Button type="submit" tone="strong" size="large" className="flex-1" disabled={busy || !complete[current]}>
             {current === "connect" ? t(other ? "setup.connect.submitOther" : "setup.connect.submit", { name: presetName }) : t("common.continue")}
           </Button>
-          {index > 0 && <Button onClick={back}>{t("common.back")}</Button>}
-          <small className="ml-auto text-sm text-faint">{t("setup.step", { step: index + 1, total: steps.length })}</small>
         </>
       }
     >
       {current === "code" && (
         <>
-          <Input large autoFocus autoComplete="off" placeholder="XXXX-XXXX" aria-label={t("setup.code.label")} value={draft.code} onChange={(event) => change({ code: formatCode(event.target.value) })} />
+          <CodeInput label={t("setup.code.label")} value={draft.code} length={codeSize} onChange={(code) => change({ code })} />
           <CopyLine text={t("setup.code.command")} />
         </>
       )}
       {current === "mode" && (
-        <Options
+        <Choices
           label={title}
           value={draft.mode || "business"}
           onChange={(mode) => change({ mode })}
-          options={[
-            { id: "personal", title: t("setup.mode.personal"), text: t("setup.mode.personalText") },
-            { id: "business", title: t("setup.mode.business"), text: t("setup.mode.businessText") },
+          choices={[
+            { id: "personal", icon: <Icon name="home" />, title: t("setup.mode.personal"), text: t("setup.mode.personalText") },
+            { id: "business", icon: <Icon name="company" />, title: t("setup.mode.business"), text: t("setup.mode.businessText") },
           ]}
         />
       )}
       {current === "company" && <Input autoFocus maxLength={64} aria-label={t("setup.company.label")} value={draft.organization} onChange={(event) => change({ organization: event.target.value })} />}
       {current === "way" && (
-        <Options
+        <Choices
           label={title}
           value={draft.way}
           onChange={(way) => change({ way })}
-          options={[
-            ...(state.accounts || !state.managed ? [{ id: "account", title: t("setup.way.account"), text: t("setup.way.accountText") }] : []),
-            ...(state.managed ? state.providers.map(({ id, name }) => ({ id, title: name, icon: <ProviderIcon preset={presetOf(name)} /> })) : [{ id: "provider", title: t(draft.mode === "personal" ? "setup.way.personal" : "setup.way.business"), text: t("setup.way.providerText") }]),
+          choices={[
+            ...(state.accounts || !state.managed ? [{ id: "account", icon: <Icon name="mail" />, title: t("setup.way.account"), text: t("setup.way.accountText") }] : []),
+            ...(state.managed ? state.providers.map(({ id, name }) => ({ id, title: name, icon: <ProviderIcon preset={presetOf(name)} /> })) : [{ id: "provider", icon: <Icon name="key" />, title: t(draft.mode === "personal" ? "setup.way.personal" : "setup.way.business"), text: t("setup.way.providerText") }]),
           ]}
         />
       )}
@@ -194,7 +195,7 @@ function SetupSteps({ state }: { state: ServerState }) {
         </>
       )}
       {current === "provider" && (
-        <Options<Preset> label={title} value={draft.preset} onChange={(preset) => change({ preset, provider: {} })} options={presets.map((preset) => ({ id: preset, title: t(`provider.${preset}`), icon: <ProviderIcon preset={preset} /> }))} />
+        <Choices<Preset> label={title} value={draft.preset} onChange={(preset) => change({ preset, provider: {} })} choices={presets.map((preset) => ({ id: preset, title: t(`provider.${preset}`), icon: <ProviderIcon preset={preset} /> }))} />
       )}
       {current === "connect" && (
         <>

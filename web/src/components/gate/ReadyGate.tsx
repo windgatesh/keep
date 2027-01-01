@@ -22,12 +22,11 @@ export function ReadyGate() {
 
   return (
     <Gate
-      place={t("brand")}
       title={t("setup.ready.title")}
       text={t("setup.ready.text")}
       onSubmit={() => router.replace("/")}
       footer={
-        <Button type="submit" tone="strong">
+        <Button type="submit" tone="strong" size="large" className="flex-1">
           {t("setup.ready.open")}
         </Button>
       }

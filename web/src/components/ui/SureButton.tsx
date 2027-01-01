@@ -22,7 +22,7 @@ export function SureButton({ label, question, onConfirm }: SureButtonProps) {
   }
 
   return (
-    <Button tone="danger" small disabled={busy} onClick={press} onBlur={() => setAsked(false)}>
+    <Button tone="danger" disabled={busy} onClick={press} onBlur={() => setAsked(false)}>
       {asked ? question : label}
     </Button>
   );

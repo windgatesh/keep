@@ -3,19 +3,19 @@
 import { useState } from "react";
 import { Gate } from "@/components/gate/Gate";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Field";
+import { CodeInput } from "@/components/ui/CodeInput";
 import { t } from "@/i18n/t";
 import { sendCode } from "@/lib/session";
 import type { Step } from "@/lib/types";
 
-type CodeGateProps = { place: string; step: Step; onDone: () => void; onExpired: () => void };
+type CodeGateProps = { step: Step; place?: string; onDone: () => void; onExpired: () => void };
 
 const codeSize = 6;
 
-export function CodeGate({ place, step, onDone, onExpired }: CodeGateProps) {
+export function CodeGate({ step, place, onDone, onExpired }: CodeGateProps) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const enrolls = Boolean(step.secret);
+  const [scanned, setScanned] = useState(!step.secret);
 
   async function submit() {
     setBusy(true);
@@ -34,25 +34,45 @@ export function CodeGate({ place, step, onDone, onExpired }: CodeGateProps) {
     }
   }
 
+  if (!scanned) {
+    return (
+      <Gate
+        place={place}
+        title={t("code.protect")}
+        text={t("code.protectText")}
+        onSubmit={() => setScanned(true)}
+        footer={
+          <Button type="submit" tone="strong" size="large" className="flex-1">
+            {t("common.continue")}
+          </Button>
+        }
+      >
+        <img src={step.picture} alt={t("code.picture")} width={184} height={184} className="mx-auto rounded-2xl bg-paper [image-rendering:pixelated]" />
+        <code className="text-center font-mono text-[13px] break-all">{step.secret}</code>
+      </Gate>
+    );
+  }
+
   return (
     <Gate
       place={place}
-      title={t(enrolls ? "code.protect" : "code.title")}
-      text={t(enrolls ? "code.protectText" : "code.text")}
+      title={t("code.title")}
+      text={t("code.text")}
       onSubmit={submit}
       footer={
-        <Button type="submit" tone="strong" disabled={busy || code.length !== codeSize}>
-          {t("common.continue")}
-        </Button>
+        <>
+          {step.secret && (
+            <Button size="large" onClick={() => setScanned(false)}>
+              {t("common.back")}
+            </Button>
+          )}
+          <Button type="submit" tone="strong" size="large" className="flex-1" disabled={busy || code.length !== codeSize}>
+            {t("common.continue")}
+          </Button>
+        </>
       }
     >
-      {enrolls && (
-        <>
-          <img src={step.picture} alt={t("code.picture")} width={184} height={184} className="rounded-[20px] bg-paper [image-rendering:pixelated]" />
-          <code className="font-mono text-[13px] break-all text-soft">{step.secret}</code>
-        </>
-      )}
-      <Input large autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="000000" aria-label={t("code.label")} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, codeSize))} />
+      <CodeInput numeric label={t("code.label")} value={code} length={codeSize} onChange={setCode} />
     </Gate>
   );
 }

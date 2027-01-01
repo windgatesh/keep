@@ -3,23 +3,21 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { CopyLine } from "@/components/ui/CopyLine";
-import { Input } from "@/components/ui/Field";
-import { Switch } from "@/components/ui/Switch";
+import { Field } from "@/components/ui/Field";
 import { t } from "@/i18n/t";
 import { invite } from "@/lib/people";
 import { looksLikeEmail } from "@/lib/rules";
 
-export function InviteForm({ owner, onInvited }: { owner: boolean; onInvited: () => Promise<void> }) {
+export function InviteForm({ onInvited }: { onInvited: () => Promise<void> }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [admin, setAdmin] = useState(false);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
-    const { status, data } = await invite(name, email, admin ? "admin" : "member");
+    const { status, data } = await invite(name, email);
     setBusy(false);
 
     if (status === 201 && data) {
@@ -28,28 +26,24 @@ export function InviteForm({ owner, onInvited }: { owner: boolean; onInvited: ()
     }
   }
 
-  if (link) {
-    return (
-      <>
-        <p className="text-sm text-soft">{t("people.send", { name })}</p>
-        <CopyLine text={link} strong />
-      </>
-    );
-  }
-
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
-      <Input autoFocus maxLength={64} placeholder={t("common.name")} aria-label={t("common.name")} value={name} onChange={(event) => setName(event.target.value)} className="flex-[1_1_160px]" />
-      <Input type="email" placeholder={t("common.email")} aria-label={t("common.email")} value={email} onChange={(event) => setEmail(event.target.value)} className="flex-[1_1_180px]" />
-      {owner && (
-        <span className="flex h-11 items-center gap-2.5 px-2 text-sm text-soft">
-          {t("people.admin")}
-          <Switch label={t("people.admin")} on={admin} onChange={() => setAdmin(!admin)} />
-        </span>
+    <div className="animate-slide rounded-2xl border border-line bg-pane p-6">
+      <h2 className="text-xl font-semibold tracking-[-0.025em]">{t("people.inviteTitle")}</h2>
+      {link && (
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3">
+          <p className="text-soft">{t("people.send", { name })}</p>
+          <CopyLine text={link} strong />
+        </div>
       )}
-      <Button type="submit" tone="strong" disabled={busy || !name.trim() || !looksLikeEmail(email)}>
-        {t("people.create")}
-      </Button>
-    </form>
+      {!link && (
+        <form onSubmit={submit} className="mt-6 grid gap-4">
+          <Field label={t("common.name")} autoFocus maxLength={64} value={name} onChange={(event) => setName(event.target.value)} />
+          <Field label={t("common.email")} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <Button type="submit" tone="strong" size="large" disabled={busy || !name.trim() || !looksLikeEmail(email)}>
+            {t("people.create")}
+          </Button>
+        </form>
+      )}
+    </div>
   );
 }

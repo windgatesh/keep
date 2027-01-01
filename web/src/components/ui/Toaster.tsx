@@ -7,8 +7,8 @@ export function Toaster() {
   const text = useSyncExternalStore(subscribeToast, currentToast, () => "");
 
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-8 z-10 flex justify-center">
-      {text && <p className="animate-rise rounded-[20px] bg-fill px-[18px] py-2.5 text-sm font-medium text-fill-ink">{text}</p>}
+    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-30 lg:bottom-8 flex justify-center">
+      {text && <p className="animate-rise rounded-xl bg-fill px-[18px] py-2.5 text-sm font-medium text-fill-ink">{text}</p>}
     </div>
   );
 }

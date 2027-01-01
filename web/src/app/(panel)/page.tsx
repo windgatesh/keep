@@ -1,5 +1,5 @@
-import { PeoplePage } from "@/components/panel/PeoplePage";
+import { OverviewPage } from "@/components/panel/OverviewPage";
 
-export default function People() {
-  return <PeoplePage />;
+export default function Overview() {
+  return <OverviewPage />;
 }
