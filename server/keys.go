@@ -12,7 +12,7 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const signingKeyName = "signing-key"

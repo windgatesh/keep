@@ -1,0 +1,212 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --page: #f5f5f4;
+  --frame: #f5f5f4;
+  --well: #f5f5f4;
+  --pane: #ffffff;
+  --surface: #f0f0ef;
+  --raised: #e4e4e2;
+  --line-color: #e6e6e4;
+  --ink: #111111;
+  --soft: #63635f;
+  --faint: #73736e;
+  --fill: #111111;
+  --fill-ink: #ffffff;
+  --red: #cf3027;
+  --green: #127a31;
+  --chart: #257de0;
+  --chart-other: #00a383;
+  --chart-third: #e0601c;
+  --paper: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b;
+    --frame: #0b0b0b;
+    --well: #0b0b0b;
+    --pane: #161616;
+    --surface: #212121;
+    --raised: #2e2e2e;
+    --line-color: #262626;
+    --ink: #f2f2f2;
+    --soft: #a3a3a3;
+    --faint: #858585;
+    --fill: #f2f2f2;
+    --fill-ink: #0b0b0b;
+    --red: #f0736a;
+    --green: #4fbf67;
+    --chart: #338ced;
+    --chart-other: #00a888;
+    --chart-third: #e76624;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-frame: var(--frame);
+  --color-well: var(--well);
+  --color-pane: var(--pane);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line-color);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-fill: var(--fill);
+  --color-fill-ink: var(--fill-ink);
+  --color-red: var(--red);
+  --color-green: var(--green);
+  --color-chart: var(--chart);
+  --color-chart-other: var(--chart-other);
+  --color-chart-third: var(--chart-third);
+  --color-paper: var(--paper);
+  --font-sans: var(--font-geist);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-grow: grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-unveil: unveil 1s cubic-bezier(0.3, 0.7, 0.2, 1);
+  --animate-travel: travel 3.6s linear infinite;
+  --animate-fade: fade 1.2s ease-out;
+  --animate-pop: pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-wave: wave 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  --animate-slide: slide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-rise: rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes grow {
+  from {
+    scale: 1 0;
+  }
+}
+
+@keyframes unveil {
+  from {
+    clip-path: inset(-20px 100% -20px 0);
+  }
+
+  to {
+    clip-path: inset(-20px 0 -20px 0);
+  }
+}
+
+@keyframes travel {
+  from {
+    stroke-dashoffset: 110;
+  }
+
+  to {
+    stroke-dashoffset: 10;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+
+@keyframes wave {
+  from {
+    opacity: 0.45;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    translate: 16px 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+.gate {
+  --page: #fafafa;
+  --pane: #ffffff;
+  --surface: #f4f4f4;
+  --line-color: #e3e3e3;
+}
+
+@media (prefers-color-scheme: dark) {
+  .gate {
+    --page: #1a1a1a;
+    --pane: #1c1c1c;
+    --surface: #232323;
+    --raised: #383838;
+    --line-color: #303030;
+  }
+}
+
+@utility stagger {
+  & > * {
+    animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  & > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  & > :nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  & > :nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  & > :nth-child(5) {
+    animation-delay: 240ms;
+  }
+
+  & > :nth-child(n + 6) {
+    animation-delay: 300ms;
+  }
+}
+
+@layer base {
+  html {
+    background: var(--page);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 1.5px solid var(--soft);
+    outline-offset: 3px;
+  }
+
+  ::placeholder {
+    color: var(--faint);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

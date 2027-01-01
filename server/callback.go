@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const (
@@ -25,6 +25,8 @@ const (
 
 type pending struct {
 	grant    grant
+	panel    bool
+	setup    bool
 	state    string
 	nonce    string
 	verifier string
@@ -33,16 +35,7 @@ type pending struct {
 
 func (server *Server) sendUpstream(writer http.ResponseWriter, request *http.Request, upstream *upstream) {
 	query := request.URL.Query()
-	started := pending{
-		grant:    grantFrom(query),
-		state:    query.Get("state"),
-		nonce:    rand.Text(),
-		verifier: oauth2.GenerateVerifier(),
-		expires:  server.now().Add(pendingLifetime),
-	}
-
-	state := rand.Text()
-	link, err := upstream.signInLink(state, started.nonce, started.verifier)
+	link, err := server.startUpstream(writer, upstream, pending{grant: grantFrom(query), state: query.Get("state")})
 
 	if err != nil {
 		server.log.Warn("signin: provider", slog.String("provider", upstream.provider.ID), slog.Any("error", err))
@@ -50,10 +43,23 @@ func (server *Server) sendUpstream(writer http.ResponseWriter, request *http.Req
 		return
 	}
 
-	server.remember(state, started)
-	http.SetCookie(writer, server.signInCookie(state, int(pendingLifetime/time.Second)))
 	writer.Header().Set(headerCache, noStore)
 	http.Redirect(writer, request, link, http.StatusSeeOther)
+}
+
+func (server *Server) startUpstream(writer http.ResponseWriter, upstream *upstream, started pending) (string, error) {
+	state := rand.Text()
+	started.nonce, started.verifier = rand.Text(), oauth2.GenerateVerifier()
+	started.expires = server.now().Add(pendingLifetime)
+	link, err := upstream.signInLink(state, started.nonce, started.verifier)
+
+	if err != nil {
+		return "", err
+	}
+
+	server.remember(state, started)
+	http.SetCookie(writer, server.signInCookie(state, int(pendingLifetime/time.Second)))
+	return link, nil
 }
 
 func (server *Server) callback(writer http.ResponseWriter, request *http.Request) {
@@ -74,7 +80,13 @@ func (server *Server) callback(writer http.ResponseWriter, request *http.Request
 	}
 
 	http.SetCookie(writer, server.signInCookie(state, -1))
-	upstream := server.upstreams[started.grant.client]
+	upstream := server.current().upstreams[started.grant.client]
+
+	if upstream == nil {
+		http.Error(writer, invalidLink, http.StatusBadRequest)
+		return
+	}
+
 	log := server.log.With(slog.String("provider", upstream.provider.ID))
 	issuer := query.Get("iss")
 
@@ -88,6 +100,7 @@ func (server *Server) callback(writer http.ResponseWriter, request *http.Request
 
 	if errors.Is(err, errNotAllowed) {
 		log.Warn("signin: that person isn't on the allowed list")
+		server.note(request.Context(), firstOf(signedIn.email, signedIn.name), actionRefused, upstream.provider.Name)
 		server.returnToApp(writer, request, started, url.Values{"error": {errDenied}})
 		return
 	}
@@ -118,12 +131,27 @@ func (server *Server) callback(writer http.ResponseWriter, request *http.Request
 		return
 	}
 
+	if started.panel {
+		server.finishPanel(writer, request, started)
+		return
+	}
+
 	server.returnToApp(writer, request, started, url.Values{"code": {server.issueCode(started.grant)}})
 }
 
 func (server *Server) returnToApp(writer http.ResponseWriter, request *http.Request, started pending, answer url.Values) {
+	if started.setup {
+		http.Redirect(writer, request, pathSetup+"?"+answer.Encode(), http.StatusSeeOther)
+		return
+	}
+
+	if started.panel {
+		http.Redirect(writer, request, pathLogin+"?"+answer.Encode(), http.StatusSeeOther)
+		return
+	}
+
 	answer.Set("state", started.state)
-	answer.Set("iss", server.config.URL)
+	answer.Set("iss", server.base.URL)
 	target, _ := url.Parse(started.grant.redirect)
 	target.RawQuery = answer.Encode()
 	writer.Header().Set(headerCache, noStore)
@@ -136,7 +164,7 @@ func (server *Server) signInCookie(state string, age int) *http.Cookie {
 		Value:    "1",
 		Path:     pathCallback,
 		MaxAge:   age,
-		Secure:   strings.HasPrefix(server.config.URL, schemeHTTPS+":"),
+		Secure:   strings.HasPrefix(server.base.URL, schemeHTTPS+":"),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	}

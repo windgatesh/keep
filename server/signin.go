@@ -3,13 +3,18 @@ package server
 import (
 	"bytes"
 	"crypto/rand"
+	"database/sql"
 	_ "embed"
 	"encoding/base64"
 	"errors"
 	"html/template"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
+	"unicode/utf8"
+
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const (
@@ -22,6 +27,10 @@ const (
 	codeLifetime = time.Minute
 	maxCodes     = 10000
 	maxForm      = 16 << 10
+
+	fieldStep = "step"
+	stepScan  = "scan"
+	tooLong   = "That took too long. Sign in again"
 )
 
 //go:embed login.html
@@ -41,8 +50,15 @@ type grant struct {
 
 type loginView struct {
 	Username string
+	Ticket   string
+	Picture  template.URL
+	Secret   string
+	Enrolls  bool
 	Problem  string
-	Style    string
+	Nonce    string
+	Place    string
+	Letter   string
+	Logo     string
 }
 
 func grantFrom(query url.Values) grant {
@@ -54,12 +70,12 @@ func (server *Server) authorize(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 
-	if upstream := server.upstreams[request.URL.Query().Get("client_id")]; upstream != nil {
+	if upstream := server.current().upstreams[request.URL.Query().Get("client_id")]; upstream != nil {
 		server.sendUpstream(writer, request, upstream)
 		return
 	}
 
-	server.renderLogin(writer, http.StatusOK, loginView{})
+	server.renderLogin(writer, request, http.StatusOK, loginView{})
 }
 
 func (server *Server) login(writer http.ResponseWriter, request *http.Request) {
@@ -76,15 +92,26 @@ func (server *Server) login(writer http.ResponseWriter, request *http.Request) {
 
 	request.Body = http.MaxBytesReader(writer, request.Body, maxForm)
 	username := request.PostFormValue("username")
+
+	if request.PostFormValue(fieldStep) != "" {
+		server.loginStep(writer, request)
+		return
+	}
+
+	if request.PostFormValue("ticket") != "" {
+		server.loginCode(writer, request)
+		return
+	}
+
 	account, err := server.accounts.verify(request.Context(), username, request.PostFormValue("password"))
 
 	if errors.Is(err, errWrongPassword) {
-		server.renderLogin(writer, http.StatusUnauthorized, loginView{Username: username, Problem: "Wrong username or password"})
+		server.renderLogin(writer, request, http.StatusUnauthorized, loginView{Username: username, Problem: "Wrong username or password"})
 		return
 	}
 
 	if errors.Is(err, errTooMany) {
-		server.renderLogin(writer, http.StatusTooManyRequests, loginView{Username: username, Problem: "Too many attempts. Wait half a minute"})
+		server.renderLogin(writer, request, http.StatusTooManyRequests, loginView{Username: username, Problem: "Too many attempts. Wait half a minute"})
 		return
 	}
 
@@ -93,6 +120,60 @@ func (server *Server) login(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 
+	waiting, needed := server.secondStep(account)
+
+	if needed {
+		server.renderLogin(writer, request, http.StatusOK, waiting.view())
+		return
+	}
+
+	server.finishLogin(writer, request, account)
+}
+
+func (server *Server) loginStep(writer http.ResponseWriter, request *http.Request) {
+	waiting, found := server.openTicket(request.PostFormValue("ticket"))
+
+	if !found {
+		server.renderLogin(writer, request, http.StatusUnauthorized, loginView{Problem: tooLong})
+		return
+	}
+
+	if request.PostFormValue(fieldStep) == stepScan {
+		server.renderLogin(writer, request, http.StatusOK, waiting.view())
+		return
+	}
+
+	server.renderLogin(writer, request, http.StatusOK, waiting.codeView(""))
+}
+
+func (server *Server) loginCode(writer http.ResponseWriter, request *http.Request) {
+	account, waiting, err := server.checkCode(request.Context(), request.PostFormValue("ticket"), request.PostFormValue("code"))
+
+	if errors.Is(err, errWrongCode) {
+		server.renderLogin(writer, request, http.StatusUnauthorized, waiting.codeView("That code isn't right"))
+		return
+	}
+
+	if errors.Is(err, errNoTicket) {
+		server.renderLogin(writer, request, http.StatusUnauthorized, loginView{Problem: tooLong})
+		return
+	}
+
+	if errors.Is(err, errTooMany) {
+		server.renderLogin(writer, request, http.StatusTooManyRequests, waiting.codeView("Too many attempts. Wait half a minute"))
+		return
+	}
+
+	if err != nil {
+		server.fail(writer, "signin: code", err)
+		return
+	}
+
+	server.finishLogin(writer, request, account)
+}
+
+func (server *Server) finishLogin(writer http.ResponseWriter, request *http.Request, account gen.Account) {
+	query := request.URL.Query()
 	issued := grantFrom(query)
 	issued.person = account.ID
 	server.returnToApp(writer, request, pending{grant: issued, state: query.Get("state")}, url.Values{"code": {server.issueCode(issued)}})
@@ -155,8 +236,22 @@ func (server *Server) takeCode(code string) (grant, bool) {
 	return issued, found && !server.now().After(issued.expires)
 }
 
-func (server *Server) renderLogin(writer http.ResponseWriter, status int, view loginView) {
-	view.Style = rand.Text()
+func (server *Server) renderLogin(writer http.ResponseWriter, request *http.Request, status int, view loginView) {
+	logo, err := server.queries.LogoHash(request.Context())
+
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		server.fail(writer, "signin: logo", err)
+		return
+	}
+
+	place := server.current().config.Organization
+	first, _ := utf8.DecodeRuneInString(place)
+	view.Nonce, view.Place, view.Logo = rand.Text(), firstOf(place, "Windgate"), logo
+
+	if place != "" {
+		view.Letter = strings.ToUpper(string(first))
+	}
+
 	var page bytes.Buffer
 
 	if err := loginPage.Execute(&page, view); err != nil {
@@ -169,7 +264,7 @@ func (server *Server) renderLogin(writer http.ResponseWriter, status int, view l
 	header.Set(headerCache, noStore)
 	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("X-Content-Type-Options", "nosniff")
-	header.Set("Content-Security-Policy", "default-src 'none'; style-src 'nonce-"+view.Style+"'; base-uri 'none'; frame-ancestors 'none'")
+	header.Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+view.Nonce+"'; style-src 'nonce-"+view.Nonce+"'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'")
 	writer.WriteHeader(status)
 	writer.Write(page.Bytes())
 }

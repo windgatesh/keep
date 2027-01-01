@@ -20,4 +20,6 @@ jobs:
 
       - run: go vet ./...
       - run: go test ./...
-      - run: docker build -t keep .
+      - run: npm ci --no-fund --no-audit && npm run check
+        working-directory: web
+      - run: docker build -t windgate-server .

@@ -184,7 +184,7 @@ func (upstream *upstream) finish(ctx context.Context, code, nonce, verifier stri
 	}
 
 	if !upstream.allows(claims) {
-		return person{}, errNotAllowed
+		return person{name: claims.Name, email: claims.Email}, errNotAllowed
 	}
 
 	return person{

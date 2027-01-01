@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/windgatesh/keep/server"
+	"github.com/windgatesh/server/server"
 )
 
 var errMismatch = errors.New("the passwords don't match")
@@ -31,6 +31,8 @@ func manageUsers(ctx context.Context, accounts *server.Accounts, args []string) 
 		return withPassword(func(password string) error { return accounts.Add(ctx, name, password) })
 	case "password":
 		return withPassword(func(password string) error { return accounts.ChangePassword(ctx, name, password) })
+	case "code":
+		return accounts.ForgetCode(ctx, name)
 	case "remove":
 		return accounts.Remove(ctx, name)
 	}

@@ -13,20 +13,20 @@ import (
 )
 
 const (
-	envMode          = "KEEP_MODE"
-	envOrganization  = "KEEP_ORGANIZATION"
-	envURL           = "KEEP_URL"
-	envListen        = "KEEP_LISTEN"
-	envData          = "KEEP_DATA"
-	envAccounts      = "KEEP_ACCOUNTS"
-	envProviders     = "KEEP_PROVIDERS"
-	envProvider      = "KEEP_PROVIDER_"
+	envMode          = "WINDGATE_MODE"
+	envOrganization  = "WINDGATE_ORGANIZATION"
+	envURL           = "WINDGATE_URL"
+	envListen        = "WINDGATE_LISTEN"
+	envData          = "WINDGATE_DATA"
+	envAccounts      = "WINDGATE_ACCOUNTS"
+	envProviders     = "WINDGATE_PROVIDERS"
+	envProvider      = "WINDGATE_PROVIDER_"
 	envName          = "_NAME"
 	envIssuer        = "_ISSUER"
 	envClientID      = "_CLIENT_ID"
 	envClientSecret  = "_CLIENT_SECRET"
 	envAllow         = "_ALLOW"
-	envTokenLifetime = "KEEP_TOKEN_LIFETIME"
+	envTokenLifetime = "WINDGATE_TOKEN_LIFETIME"
 
 	defaultListen        = ":8080"
 	defaultData          = "data"
@@ -39,7 +39,7 @@ const (
 var (
 	errNoSignIn       = errors.New("config: turn on " + envAccounts + " or set " + envProviders)
 	errNoOrganization = errors.New("config: write the name of the company in " + envOrganization)
-	errNoProvider     = errors.New("config: a business server needs at least one provider in " + envProviders)
+	errNoMode         = errors.New("config: set " + envMode + " too, or leave all of it to the setup page")
 	providerID        = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 )
 
@@ -65,16 +65,11 @@ type Config struct {
 	Accounts      bool
 	Providers     []Provider
 	TokenLifetime time.Duration
+	TwoStep       bool
 }
 
 func LoadConfig(getenv func(string) string) (Config, error) {
-	mode, err := modeFrom(strings.TrimSpace(getenv(envMode)))
-
-	if err != nil {
-		return Config{}, err
-	}
-
-	config := Config{Mode: mode, Organization: strings.TrimSpace(getenv(envOrganization)), Listen: defaultListen, Data: defaultData, Accounts: policies[mode].accounts, TokenLifetime: defaultTokenLifetime}
+	config := Config{Organization: strings.TrimSpace(getenv(envOrganization)), Listen: defaultListen, Data: defaultData, TokenLifetime: defaultTokenLifetime}
 	address, err := publicAddress(envURL, getenv(envURL))
 
 	if err != nil {
@@ -95,12 +90,6 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		config.Data = data
 	}
 
-	if raw := getenv(envAccounts); raw != "" {
-		if config.Accounts, err = strconv.ParseBool(raw); err != nil {
-			return Config{}, fmt.Errorf("config: %s must be true or false", envAccounts)
-		}
-	}
-
 	if raw := getenv(envTokenLifetime); raw != "" {
 		if config.TokenLifetime, err = time.ParseDuration(raw); err != nil || config.TokenLifetime <= 0 {
 			return Config{}, fmt.Errorf("config: %s must be a duration such as 10m", envTokenLifetime)
@@ -111,12 +100,31 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
-	if mode == Business && config.Organization == "" {
-		return Config{}, errNoOrganization
+	if getenv(envMode) == "" {
+		if config.Organization != "" || getenv(envAccounts) != "" || len(config.Providers) > 0 {
+			return Config{}, errNoMode
+		}
+
+		return config, nil
 	}
 
-	if mode == Business && len(config.Providers) == 0 {
-		return Config{}, errNoProvider
+	mode, err := modeFrom(strings.TrimSpace(getenv(envMode)))
+
+	if err != nil {
+		return Config{}, err
+	}
+
+	config.Mode = mode
+	config.Accounts = policies[mode].accounts || len(config.Providers) == 0
+
+	if raw := getenv(envAccounts); raw != "" {
+		if config.Accounts, err = strconv.ParseBool(raw); err != nil {
+			return Config{}, fmt.Errorf("config: %s must be true or false", envAccounts)
+		}
+	}
+
+	if mode == Business && config.Organization == "" {
+		return Config{}, errNoOrganization
 	}
 
 	if !config.Accounts && len(config.Providers) == 0 {
@@ -159,19 +167,23 @@ func loadProvider(getenv func(string) string, id string) (Provider, error) {
 		provider.Name = id
 	}
 
+	return provider, provider.check(prefix)
+}
+
+func (provider Provider) check(prefix string) error {
 	if provider.ClientID == "" {
-		return Provider{}, fmt.Errorf("config: %s is missing", prefix+envClientID)
+		return fmt.Errorf("config: %s is missing", prefix+envClientID)
 	}
 
 	if _, err := publicAddress(prefix+envIssuer, provider.Issuer); err != nil {
-		return Provider{}, err
+		return err
 	}
 
 	if provider.Issuer == googleIssuer && len(provider.Allow) == 0 {
-		return Provider{}, fmt.Errorf("config: set %s, or anyone with a Google account could sign in", prefix+envAllow)
+		return fmt.Errorf("config: set %s, or anyone with a Google account could sign in", prefix+envAllow)
 	}
 
-	return provider, nil
+	return nil
 }
 
 func listOf(raw string) []string {

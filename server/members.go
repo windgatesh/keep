@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 var ErrNoMember = errors.New("there is no member with that id")
@@ -16,6 +16,7 @@ type Member struct {
 	Provider string
 	Name     string
 	Email    string
+	Role     string
 }
 
 type Members struct {
@@ -37,7 +38,7 @@ func (members *Members) List(ctx context.Context) ([]Member, error) {
 	list := make([]Member, len(rows))
 
 	for index, row := range rows {
-		list[index] = Member{ID: row.ID, Provider: row.Provider, Name: row.Name, Email: row.Email}
+		list[index] = Member{ID: row.ID, Provider: row.Provider, Name: row.Name, Email: row.Email, Role: row.Role}
 	}
 
 	return list, nil
@@ -56,6 +57,10 @@ func (members *Members) Remove(ctx context.Context, id string) error {
 
 	if err := members.queries.DeletePersonSessions(ctx, id); err != nil {
 		return fmt.Errorf("members: sessions: %w", err)
+	}
+
+	if err := members.queries.DeletePersonVisits(ctx, id); err != nil {
+		return fmt.Errorf("members: visits: %w", err)
 	}
 
 	return members.queries.DeleteVault(ctx, gen.DeleteVaultParams{Issuer: members.issuer, Subject: id})

@@ -4,15 +4,17 @@ import (
 	"context"
 	"crypto"
 	"database/sql"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-jose/go-jose/v4"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const (
@@ -32,39 +34,50 @@ type Options struct {
 	Pool   *sql.DB
 	Log    *slog.Logger
 	Now    func() time.Time
+
+	Web     fs.FS
+	Version string
 }
 
 type Server struct {
-	config    Config
-	policy    policy
-	log       *slog.Logger
-	now       func() time.Time
-	queries   *gen.Queries
-	accounts  *Accounts
-	key       jose.JSONWebKey
-	own       *oidc.IDTokenVerifier
-	upstreams map[string]*upstream
+	base     Config
+	version  string
+	web      fs.FS
+	log      *slog.Logger
+	now      func() time.Time
+	queries  *gen.Queries
+	accounts *Accounts
+	members  *Members
+	key      jose.JSONWebKey
+	own      *oidc.IDTokenVerifier
+	live     atomic.Pointer[live]
+
+	changing  sync.Mutex
+	setupCode string
 
 	mu      sync.Mutex
 	codes   map[string]grant
 	pending map[string]pending
+	tickets map[string]ticket
 }
 
 func New(ctx context.Context, options Options) (*Server, error) {
-	if _, known := policies[options.Config.Mode]; !known {
+	if options.Config.Mode == "" && (options.Config.Accounts || len(options.Config.Providers) > 0) {
 		options.Config.Mode = Personal
 	}
 
 	server := &Server{
-		config:    options.Config,
-		policy:    policies[options.Config.Mode],
-		log:       options.Log,
-		now:       options.Now,
-		queries:   gen.New(options.Pool),
-		accounts:  NewAccounts(options.Pool, options.Config.URL),
-		upstreams: map[string]*upstream{},
-		codes:     map[string]grant{},
-		pending:   map[string]pending{},
+		base:     options.Config,
+		version:  options.Version,
+		web:      options.Web,
+		log:      options.Log,
+		now:      options.Now,
+		queries:  gen.New(options.Pool),
+		accounts: NewAccounts(options.Pool, options.Config.URL),
+		members:  NewMembers(options.Pool, options.Config.URL),
+		codes:    map[string]grant{},
+		pending:  map[string]pending{},
+		tickets:  map[string]ticket{},
 	}
 
 	if server.now == nil {
@@ -86,8 +99,12 @@ func New(ctx context.Context, options Options) (*Server, error) {
 		Now:                  server.now,
 	})
 
-	for _, provider := range options.Config.Providers {
-		server.upstreams[provider.client()] = newUpstream(provider, options.Config.URL+pathCallback, server.now)
+	if err := server.reload(ctx); err != nil {
+		return nil, err
+	}
+
+	if err := server.prepareSetup(ctx); err != nil {
+		return nil, err
 	}
 
 	return server, nil
@@ -106,19 +123,25 @@ func (server *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+pathCallback, server.callback)
 	mux.HandleFunc("POST "+pathToken, server.token)
 	mux.HandleFunc("POST "+pathRevoke, server.revoke)
+	mux.Handle(pathAPI, server.api())
+
+	if server.web != nil {
+		mux.Handle("/", newPages(server.web))
+	}
+
 	return mux
 }
 
 func (server *Server) CheckProviders() {
-	for _, provider := range server.config.Providers {
+	for _, provider := range server.current().config.Providers {
 		log := server.log.With(slog.String("provider", provider.ID))
 
-		if _, err := server.upstreams[provider.client()].connect(); err != nil {
-			log.Warn("keep: the provider isn't ready", slog.Any("error", err))
+		if _, err := server.current().upstreams[provider.client()].connect(); err != nil {
+			log.Warn("server: the provider isn't ready", slog.Any("error", err))
 			continue
 		}
 
-		log.Info("keep: the provider is ready")
+		log.Info("server: the provider is ready")
 	}
 }
 
@@ -131,13 +154,13 @@ func (server *Server) info(writer http.ResponseWriter, _ *http.Request) {
 
 	choices := []choice{}
 
-	for _, provider := range server.config.Providers {
-		choices = append(choices, choice{Name: provider.Name, Issuer: server.config.URL, ClientID: provider.client()})
+	for _, provider := range server.current().config.Providers {
+		choices = append(choices, choice{Name: provider.Name, Issuer: server.base.URL, ClientID: provider.client()})
 	}
 
-	if server.config.Accounts {
-		choices = append(choices, choice{Name: ownName, Issuer: server.config.URL, ClientID: ClientID})
+	if server.current().config.Accounts {
+		choices = append(choices, choice{Name: ownName, Issuer: server.base.URL, ClientID: ClientID})
 	}
 
-	respondJSON(writer, http.StatusOK, map[string]any{"service": "windgate-sync", "mode": server.config.Mode, "organization": server.config.Organization, "providers": choices})
+	respondJSON(writer, http.StatusOK, map[string]any{"service": "windgate-sync", "mode": server.current().config.Mode, "organization": server.current().config.Organization, "providers": choices})
 }

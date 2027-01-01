@@ -13,13 +13,13 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const (
 	MinPassword = 10
 
-	maxUsername = 64
+	maxUsername = 254
 	maxPassword = 1024
 	saltSize    = 16
 	hashSize    = 32
@@ -37,7 +37,7 @@ const (
 var (
 	ErrAccountExists = errors.New("that username is taken")
 	ErrNoAccount     = errors.New("there is no account with that username")
-	ErrUsername      = errors.New("use 1 to 64 characters for the username, without spaces")
+	ErrUsername      = errors.New("use 1 to 254 characters for the username, without spaces")
 	ErrPassword      = fmt.Errorf("use at least %d characters for the password", MinPassword)
 
 	errWrongPassword = errors.New("wrong username or password")
@@ -63,6 +63,10 @@ func NewAccounts(pool *sql.DB, issuer string) *Accounts {
 }
 
 func (accounts *Accounts) Add(ctx context.Context, username, password string) error {
+	return accounts.create(ctx, username, "", RoleMember, password)
+}
+
+func (accounts *Accounts) create(ctx context.Context, username, name, role, password string) error {
 	if err := checkUsername(username); err != nil {
 		return err
 	}
@@ -86,6 +90,8 @@ func (accounts *Accounts) Add(ctx context.Context, username, password string) er
 	return accounts.queries.CreateAccount(ctx, gen.CreateAccountParams{
 		ID:       rand.Text(),
 		Username: username,
+		Name:     name,
+		Role:     role,
 		Salt:     salt,
 		Password: accounts.hash(password, salt),
 		Created:  accounts.now().Unix(),
@@ -110,7 +116,25 @@ func (accounts *Accounts) ChangePassword(ctx context.Context, username, password
 		return fmt.Errorf("accounts: password: %w", err)
 	}
 
-	return accounts.queries.DeletePersonSessions(ctx, account.ID)
+	return accounts.signOut(ctx, account.ID)
+}
+
+func (accounts *Accounts) ForgetCode(ctx context.Context, username string) error {
+	account, err := accounts.find(ctx, username)
+
+	if err != nil {
+		return err
+	}
+
+	return accounts.queries.ForgetCode(ctx, account.ID)
+}
+
+func (accounts *Accounts) signOut(ctx context.Context, id string) error {
+	if err := accounts.queries.DeletePersonSessions(ctx, id); err != nil {
+		return fmt.Errorf("accounts: sessions: %w", err)
+	}
+
+	return accounts.queries.DeletePersonVisits(ctx, id)
 }
 
 func (accounts *Accounts) Remove(ctx context.Context, username string) error {
@@ -124,8 +148,12 @@ func (accounts *Accounts) Remove(ctx context.Context, username string) error {
 		return fmt.Errorf("accounts: remove: %w", err)
 	}
 
-	if err := accounts.queries.DeletePersonSessions(ctx, account.ID); err != nil {
-		return fmt.Errorf("accounts: sessions: %w", err)
+	if err := accounts.signOut(ctx, account.ID); err != nil {
+		return err
+	}
+
+	if err := accounts.queries.DeleteAccountLinks(ctx, account.ID); err != nil {
+		return fmt.Errorf("accounts: links: %w", err)
 	}
 
 	return accounts.queries.DeleteVault(ctx, gen.DeleteVaultParams{Issuer: accounts.issuer, Subject: account.ID})

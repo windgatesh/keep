@@ -1,28 +1,38 @@
-# Business server
-
-People sign in with the SSO of the company. The server won't start in this mode without one.
-
-1. Register Windgate in your provider. [Providers](providers.md) has the steps for each one.
-2. Decide there who can use it, by assigning people or groups to the application.
-3. Fill in `.env` and start the server behind your HTTPS proxy:
+# Company server
 
 ```sh
-cp .env.business.example .env
+cp .env.example .env
 docker compose up -d --build
+docker compose logs sync
 ```
 
-4. Give your people the address of the server. In Windgate they open **Settings › Profile**, write it and sign in.
+Write your address in `.env` first, and put the server behind your HTTPS proxy. Then open the address in a browser, enter the code from the log and choose **Company**.
+
+People can sign in in two ways, and both work at the same time.
+
+## Accounts on the server
+
+No other service is needed. In **People**, invite someone and send them the link yourself: the server doesn't send emails. The link works once, for 3 days. They choose a password and protect the account with an authenticator app.
+
+If someone loses their phone or password, use **Reset password**. It gives you a new link, and their devices sign out when they use it.
+
+## The SSO of the company
+
+Register Windgate in your provider, decide there who can use it, and connect it in the setup page or in **Sign-in**. [Providers](providers.md) has the steps for each one. The first person who signs in during the setup is the admin.
 
 ## When someone leaves
 
-Disable them in your provider. Their devices stop syncing within about 15 minutes, as long as the provider ends their sessions.
+Remove them in **People**, or from the terminal:
 
 ```sh
-docker compose exec sync /keep member list
-docker compose exec sync /keep member remove <id>
+docker compose exec sync /windgate-server user remove <email>
+docker compose exec sync /windgate-server member list
+docker compose exec sync /windgate-server member remove <id>
 ```
 
-`member remove` signs out all their devices and deletes their vault from the server.
+Their devices sign out and their vault is deleted from the server. Accounts of the server are `user`, people of the SSO are `member`.
+
+If they enter with the SSO, disabling them there is enough to stop the sync within about 15 minutes, as long as the provider ends their sessions.
 
 What their devices already downloaded stays there. Change the passwords and remove the SSH keys they had access to.
 
@@ -30,6 +40,10 @@ What their devices already downloaded stays there. Change the passwords and remo
 
 Each person chooses their own encryption key and the company can't recover it. If someone forgets it, their data is only on the devices that already have it.
 
-## Accounts with a password
+## If you lose the admin
 
-They are off. `KEEP_ACCOUNTS=true` turns them on next to the SSO, for example for an external contractor.
+```sh
+docker compose exec sync /windgate-server admin add <email>
+```
+
+With a lost authenticator app, set a new password with `user password <email>` and turn off the second step with `user code <email>`.

@@ -10,7 +10,7 @@ import (
 )
 
 const accountByID = `-- name: AccountByID :one
-SELECT id, username, salt, password, created FROM accounts WHERE id = ?
+SELECT id, username, salt, password, created, name, role, totp, totp_step, permissions FROM accounts WHERE id = ?
 `
 
 func (q *Queries) AccountByID(ctx context.Context, id string) (Account, error) {
@@ -22,12 +22,17 @@ func (q *Queries) AccountByID(ctx context.Context, id string) (Account, error) {
 		&i.Salt,
 		&i.Password,
 		&i.Created,
+		&i.Name,
+		&i.Role,
+		&i.Totp,
+		&i.TotpStep,
+		&i.Permissions,
 	)
 	return i, err
 }
 
 const accountByName = `-- name: AccountByName :one
-SELECT id, username, salt, password, created FROM accounts WHERE username = ?
+SELECT id, username, salt, password, created, name, role, totp, totp_step, permissions FROM accounts WHERE username = ?
 `
 
 func (q *Queries) AccountByName(ctx context.Context, username string) (Account, error) {
@@ -39,17 +44,35 @@ func (q *Queries) AccountByName(ctx context.Context, username string) (Account, 
 		&i.Salt,
 		&i.Password,
 		&i.Created,
+		&i.Name,
+		&i.Role,
+		&i.Totp,
+		&i.TotpStep,
+		&i.Permissions,
 	)
 	return i, err
 }
 
+const countAdmins = `-- name: CountAdmins :one
+SELECT (SELECT COUNT(*) FROM accounts a WHERE a.role = 'admin') + (SELECT COUNT(*) FROM members m WHERE m.role = 'admin')
+`
+
+func (q *Queries) CountAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAdmins)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createAccount = `-- name: CreateAccount :exec
-INSERT INTO accounts (id, username, salt, password, created) VALUES (?, ?, ?, ?, ?)
+INSERT INTO accounts (id, username, name, role, salt, password, created) VALUES (?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateAccountParams struct {
 	ID       string
 	Username string
+	Name     string
+	Role     string
 	Salt     []byte
 	Password []byte
 	Created  int64
@@ -59,6 +82,8 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) er
 	_, err := q.db.ExecContext(ctx, createAccount,
 		arg.ID,
 		arg.Username,
+		arg.Name,
+		arg.Role,
 		arg.Salt,
 		arg.Password,
 		arg.Created,
@@ -75,8 +100,17 @@ func (q *Queries) DeleteAccount(ctx context.Context, id string) error {
 	return err
 }
 
+const forgetCode = `-- name: ForgetCode :exec
+UPDATE accounts SET totp = x'', totp_step = 0 WHERE id = ?
+`
+
+func (q *Queries) ForgetCode(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, forgetCode, id)
+	return err
+}
+
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, username, salt, password, created FROM accounts ORDER BY username
+SELECT id, username, salt, password, created, name, role, totp, totp_step, permissions FROM accounts ORDER BY username
 `
 
 func (q *Queries) ListAccounts(ctx context.Context) ([]Account, error) {
@@ -94,6 +128,11 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]Account, error) {
 			&i.Salt,
 			&i.Password,
 			&i.Created,
+			&i.Name,
+			&i.Role,
+			&i.Totp,
+			&i.TotpStep,
+			&i.Permissions,
 		); err != nil {
 			return nil, err
 		}
@@ -106,6 +145,59 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]Account, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveCode = `-- name: SaveCode :execrows
+UPDATE accounts SET totp = ?1, totp_step = ?2
+WHERE id = ?3 AND totp_step < ?2 AND (totp = ?1 OR totp = x'')
+`
+
+type SaveCodeParams struct {
+	Totp []byte
+	Step int64
+	ID   string
+}
+
+func (q *Queries) SaveCode(ctx context.Context, arg SaveCodeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, saveCode, arg.Totp, arg.Step, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setAccountPermissions = `-- name: SetAccountPermissions :execrows
+UPDATE accounts SET permissions = ? WHERE id = ?
+`
+
+type SetAccountPermissionsParams struct {
+	Permissions string
+	ID          string
+}
+
+func (q *Queries) SetAccountPermissions(ctx context.Context, arg SetAccountPermissionsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setAccountPermissions, arg.Permissions, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setAccountRole = `-- name: SetAccountRole :execrows
+UPDATE accounts SET role = ? WHERE id = ?
+`
+
+type SetAccountRoleParams struct {
+	Role string
+	ID   string
+}
+
+func (q *Queries) SetAccountRole(ctx context.Context, arg SetAccountRoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setAccountRole, arg.Role, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setPassword = `-- name: SetPassword :exec

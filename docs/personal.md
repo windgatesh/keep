@@ -3,11 +3,12 @@
 You need Docker and a domain with HTTPS. Windgate refuses plain `http` addresses, except on `localhost`.
 
 ```sh
-cp .env.personal.example .env
+cp .env.example .env
 docker compose up -d --build
+docker compose logs sync
 ```
 
-Write your address in `.env` first. The server listens on `127.0.0.1:8080`, so put your reverse proxy in front of it. With Caddy this is enough:
+Write your address in `.env` first. Then open it in a browser, enter the code from the log and choose **Personal**. The server listens on `127.0.0.1:8080`, so put your reverse proxy in front of it. With Caddy this is enough:
 
 ```
 sync.example.com {
@@ -17,18 +18,21 @@ sync.example.com {
 
 ## Accounts
 
+Invite people from the panel. The same works from the terminal:
+
 ```sh
-docker compose exec sync /keep user add ana
-docker compose exec sync /keep user list
-docker compose exec sync /keep user password ana
-docker compose exec sync /keep user remove ana
+docker compose exec sync /windgate-server user add ana
+docker compose exec sync /windgate-server admin add ana
+docker compose exec sync /windgate-server user list
+docker compose exec sync /windgate-server user password ana
+docker compose exec sync /windgate-server user remove ana
 ```
 
 Changing a password signs out the devices of that account. Removing an account deletes its vault.
 
 ## Your own SSO
 
-If you already run Keycloak, Authentik or something similar, [add it as a provider](providers.md). To use only that one, set `KEEP_ACCOUNTS=false`.
+If you already run Keycloak, Authentik or something similar, connect it in **Sign-in**. [Providers](providers.md) has the steps for each one.
 
 ## In Windgate
 

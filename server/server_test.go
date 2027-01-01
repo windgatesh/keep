@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/windgatesh/keep/server/db"
+	"github.com/windgatesh/server/server/db"
 )
 
 const (
@@ -287,10 +287,11 @@ func TestConfigNeedsSafeAddresses(t *testing.T) {
 		"plain http":      {map[string]string{envMode: "personal", envURL: "http://sync.example.com"}, false},
 		"missing":         {nil, false},
 		"path":            {map[string]string{envMode: "personal", envURL: "https://example.com/sync"}, false},
-		"no mode":         {map[string]string{envURL: "https://a.example"}, false},
+		"setup page":      {map[string]string{envURL: "https://a.example"}, true},
+		"half by hand":    {map[string]string{envURL: "https://a.example", envOrganization: "Acme"}, false},
 		"nothing to use":  {map[string]string{envMode: "personal", envURL: "https://a.example", envAccounts: "false"}, false},
 		"unknown mode":    {map[string]string{envURL: "https://a.example", envMode: "team"}, false},
-		"business alone":  {map[string]string{envURL: "https://a.example", envMode: "business", envOrganization: "Acme", envAccounts: "true"}, false},
+		"business alone":  {map[string]string{envURL: "https://a.example", envMode: "business", envOrganization: "Acme", envAccounts: "true"}, true},
 		"no client":       {withProvider(envIssuer, "https://id.example"), false},
 		"provider":        {withProvider(envIssuer, "https://id.example", envClientID, "windgate"), true},
 		"insecure issuer": {withProvider(envIssuer, "http://id.example", envClientID, "windgate"), false},

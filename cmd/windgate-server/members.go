@@ -6,7 +6,7 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"github.com/windgatesh/keep/server"
+	"github.com/windgatesh/server/server"
 )
 
 func manageMembers(ctx context.Context, members *server.Members, args []string) error {
@@ -27,7 +27,7 @@ func manageMembers(ctx context.Context, members *server.Members, args []string) 
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 
 	for _, member := range list {
-		fmt.Fprintf(table, "%s\t%s\t%q\t%q\n", member.ID, member.Provider, member.Name, member.Email)
+		fmt.Fprintf(table, "%s\t%s\t%s\t%q\t%q\n", member.ID, member.Provider, member.Role, member.Name, member.Email)
 	}
 
 	return table.Flush()
