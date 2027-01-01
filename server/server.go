@@ -139,5 +139,5 @@ func (server *Server) info(writer http.ResponseWriter, _ *http.Request) {
 		choices = append(choices, choice{Name: ownName, Issuer: server.config.URL, ClientID: ClientID})
 	}
 
-	respondJSON(writer, http.StatusOK, map[string]any{"service": "windgate-sync", "mode": server.config.Mode, "providers": choices})
+	respondJSON(writer, http.StatusOK, map[string]any{"service": "windgate-sync", "mode": server.config.Mode, "organization": server.config.Organization, "providers": choices})
 }

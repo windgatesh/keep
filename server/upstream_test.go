@@ -126,7 +126,7 @@ func companyBench(t *testing.T, allow ...string) (*bench, *fakeProvider) {
 	fake.now = func() time.Time { return bench.now }
 	server, err := New(t.Context(), Options{
 		Config: Config{
-			Mode: Business, URL: testAddress, TokenLifetime: defaultTokenLifetime,
+			Mode: Business, Organization: "Acme", URL: testAddress, TokenLifetime: defaultTokenLifetime,
 			Providers: []Provider{{ID: "company", Name: "Company", Issuer: fake.URL, ClientID: "at-company", Secret: companySecret, Allow: allow}},
 		},
 		Pool: pool,
@@ -352,15 +352,16 @@ func TestInfoNeverShowsSecrets(t *testing.T) {
 	bench, _ := companyBench(t)
 	body := bench.send(http.MethodGet, pathInfo, "").Body.String()
 	var info struct {
-		Mode      Mode
-		Providers []struct{ Name, Issuer, ClientID string }
+		Mode         Mode
+		Organization string
+		Providers    []struct{ Name, Issuer, ClientID string }
 	}
 
 	if err := json.Unmarshal([]byte(body), &info); err != nil {
 		t.Fatal(err)
 	}
 
-	if strings.Contains(body, "secret") || info.Mode != Business || len(info.Providers) != 1 || info.Providers[0].Issuer != testAddress || info.Providers[0].ClientID != companyClient {
+	if strings.Contains(body, "secret") || info.Mode != Business || info.Organization != "Acme" || len(info.Providers) != 1 || info.Providers[0].Issuer != testAddress || info.Providers[0].ClientID != companyClient {
 		t.Fatalf("got %s, want only what the app needs", body)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 const (
 	envMode          = "KEEP_MODE"
+	envOrganization  = "KEEP_ORGANIZATION"
 	envURL           = "KEEP_URL"
 	envListen        = "KEEP_LISTEN"
 	envData          = "KEEP_DATA"
@@ -36,9 +37,10 @@ const (
 )
 
 var (
-	errNoSignIn   = errors.New("config: turn on " + envAccounts + " or set " + envProviders)
-	errNoProvider = errors.New("config: a business server needs at least one provider in " + envProviders)
-	providerID    = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
+	errNoSignIn       = errors.New("config: turn on " + envAccounts + " or set " + envProviders)
+	errNoOrganization = errors.New("config: write the name of the company in " + envOrganization)
+	errNoProvider     = errors.New("config: a business server needs at least one provider in " + envProviders)
+	providerID        = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 )
 
 type Provider struct {
@@ -56,6 +58,7 @@ func (provider Provider) client() string {
 
 type Config struct {
 	Mode          Mode
+	Organization  string
 	URL           string
 	Listen        string
 	Data          string
@@ -71,7 +74,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
-	config := Config{Mode: mode, Listen: defaultListen, Data: defaultData, Accounts: policies[mode].accounts, TokenLifetime: defaultTokenLifetime}
+	config := Config{Mode: mode, Organization: strings.TrimSpace(getenv(envOrganization)), Listen: defaultListen, Data: defaultData, Accounts: policies[mode].accounts, TokenLifetime: defaultTokenLifetime}
 	address, err := publicAddress(envURL, getenv(envURL))
 
 	if err != nil {
@@ -106,6 +109,10 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 
 	if config.Providers, err = loadProviders(getenv); err != nil {
 		return Config{}, err
+	}
+
+	if mode == Business && config.Organization == "" {
+		return Config{}, errNoOrganization
 	}
 
 	if mode == Business && len(config.Providers) == 0 {

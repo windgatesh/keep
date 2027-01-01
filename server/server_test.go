@@ -282,20 +282,22 @@ func TestConfigNeedsSafeAddresses(t *testing.T) {
 		env map[string]string
 		ok  bool
 	}{
-		"https":           {map[string]string{envURL: "https://sync.example.com/"}, true},
-		"local":           {map[string]string{envURL: "http://localhost:8080"}, true},
-		"plain http":      {map[string]string{envURL: "http://sync.example.com"}, false},
+		"https":           {map[string]string{envMode: "personal", envURL: "https://sync.example.com/"}, true},
+		"local":           {map[string]string{envMode: "personal", envURL: "http://localhost:8080"}, true},
+		"plain http":      {map[string]string{envMode: "personal", envURL: "http://sync.example.com"}, false},
 		"missing":         {nil, false},
-		"path":            {map[string]string{envURL: "https://example.com/sync"}, false},
-		"nothing to use":  {map[string]string{envURL: "https://a.example", envAccounts: "false"}, false},
+		"path":            {map[string]string{envMode: "personal", envURL: "https://example.com/sync"}, false},
+		"no mode":         {map[string]string{envURL: "https://a.example"}, false},
+		"nothing to use":  {map[string]string{envMode: "personal", envURL: "https://a.example", envAccounts: "false"}, false},
 		"unknown mode":    {map[string]string{envURL: "https://a.example", envMode: "team"}, false},
-		"business alone":  {map[string]string{envURL: "https://a.example", envMode: "business", envAccounts: "true"}, false},
+		"business alone":  {map[string]string{envURL: "https://a.example", envMode: "business", envOrganization: "Acme", envAccounts: "true"}, false},
 		"no client":       {withProvider(envIssuer, "https://id.example"), false},
 		"provider":        {withProvider(envIssuer, "https://id.example", envClientID, "windgate"), true},
 		"insecure issuer": {withProvider(envIssuer, "http://id.example", envClientID, "windgate"), false},
+		"no company name": {withProvider(envIssuer, "https://id.example", envClientID, "windgate", envOrganization, ""), false},
 		"open google":     {withProvider(envIssuer, googleIssuer, envClientID, "windgate"), false},
 		"closed google":   {withProvider(envIssuer, googleIssuer, envClientID, "windgate", envAllow, "ana@gmail.com"), true},
-		"repeated":        {map[string]string{envURL: "https://a.example", envProviders: "idp,idp", envProvider + "IDP" + envIssuer: "https://id.example", envProvider + "IDP" + envClientID: "windgate"}, false},
+		"repeated":        {map[string]string{envMode: "personal", envURL: "https://a.example", envProviders: "idp,idp", envProvider + "IDP" + envIssuer: "https://id.example", envProvider + "IDP" + envClientID: "windgate"}, false},
 	}
 
 	for name, test := range cases {
@@ -306,10 +308,16 @@ func TestConfigNeedsSafeAddresses(t *testing.T) {
 }
 
 func withProvider(values ...string) map[string]string {
-	env := map[string]string{envURL: "https://a.example", envMode: string(Business), envProviders: "idp"}
+	env := map[string]string{envURL: "https://a.example", envMode: string(Business), envOrganization: "Acme", envProviders: "idp"}
 
 	for index := 0; index < len(values); index += 2 {
-		env[envProvider+"IDP"+values[index]] = values[index+1]
+		name := values[index]
+
+		if name != envOrganization {
+			name = envProvider + "IDP" + name
+		}
+
+		env[name] = values[index+1]
 	}
 
 	return env

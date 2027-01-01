@@ -25,14 +25,10 @@ var policies = map[Mode]policy{
 }
 
 func modeFrom(raw string) (Mode, error) {
-	if raw == "" {
-		return Personal, nil
-	}
-
 	mode := Mode(raw)
 
 	if _, known := policies[mode]; !known {
-		return "", fmt.Errorf("config: %s must be %s or %s", envMode, Personal, Business)
+		return "", fmt.Errorf("config: set %s to %s, for you and your family, or %s, for a company", envMode, Personal, Business)
 	}
 
 	return mode, nil
