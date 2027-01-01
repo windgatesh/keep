@@ -1,4 +1,4 @@
-module github.com/windgatesh/keep
+module github.com/windgatesh/server
 
 go 1.26.12
 

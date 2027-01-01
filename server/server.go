@@ -12,7 +12,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-jose/go-jose/v4"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const (
@@ -114,11 +114,11 @@ func (server *Server) CheckProviders() {
 		log := server.log.With(slog.String("provider", provider.ID))
 
 		if _, err := server.upstreams[provider.client()].connect(); err != nil {
-			log.Warn("keep: the provider isn't ready", slog.Any("error", err))
+			log.Warn("server: the provider isn't ready", slog.Any("error", err))
 			continue
 		}
 
-		log.Info("keep: the provider is ready")
+		log.Info("server: the provider is ready")
 	}
 }
 

@@ -11,11 +11,11 @@ Your provider only talks to this server, never to the devices, so every one is s
 Then give it a short name and add it to `.env`. You can have several at once:
 
 ```sh
-KEEP_PROVIDERS=okta,google
-KEEP_PROVIDER_OKTA_NAME=Okta
-KEEP_PROVIDER_OKTA_ISSUER=https://company.okta.com
-KEEP_PROVIDER_OKTA_CLIENT_ID=…
-KEEP_PROVIDER_OKTA_CLIENT_SECRET=…
+WINDGATE_PROVIDERS=okta,google
+WINDGATE_PROVIDER_OKTA_NAME=Okta
+WINDGATE_PROVIDER_OKTA_ISSUER=https://company.okta.com
+WINDGATE_PROVIDER_OKTA_CLIENT_ID=…
+WINDGATE_PROVIDER_OKTA_CLIENT_SECRET=…
 ```
 
 The issuer has to match what the provider announces, down to the last slash. The log of the server says at start whether each provider is ready.

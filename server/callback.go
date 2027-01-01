@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const (

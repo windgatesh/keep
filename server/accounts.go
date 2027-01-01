@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 const (

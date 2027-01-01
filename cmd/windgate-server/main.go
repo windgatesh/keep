@@ -14,28 +14,30 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/windgatesh/keep/server"
-	"github.com/windgatesh/keep/server/db"
+	"github.com/windgatesh/server/server"
+	"github.com/windgatesh/server/server/db"
 )
 
 const (
-	databaseName = "keep.db"
+	databaseName = "windgate.db"
 	dataMode     = 0o700
 	readTimeout  = 90 * time.Second
 	headTimeout  = 10 * time.Second
 	stopTimeout  = 10 * time.Second
 	askTimeout   = 3 * time.Second
 
-	usage = `keep keeps encrypted Windgate vaults.
+	usage = `windgate-server syncs Windgate between devices.
 
-  keep                       run the server
-  keep user list             list the accounts
-  keep user add <name>       add an account
-  keep user password <name>  change a password and sign out its devices
-  keep user remove <name>    delete an account and its vault
-  keep member list           list who signed in with a provider
-  keep member remove <id>    sign out a member and delete their vault
-  keep health                check that the server answers`
+  windgate-server                            run the server
+  windgate-server user list                  list the accounts
+  windgate-server user add <name>            add an account
+  windgate-server user password <name>       change a password and sign out its devices
+  windgate-server user role <name> <role>    make an account owner, admin or member
+  windgate-server user remove <name>         delete an account and its vault
+  windgate-server member list                list who signed in with a provider
+  windgate-server member role <id> <role>    make a member owner, admin or member
+  windgate-server member remove <id>         sign out a member and delete their vault
+  windgate-server health                     check that the server answers`
 )
 
 var errUsage = errors.New(usage)
@@ -103,7 +105,7 @@ func serve(ctx context.Context, config server.Config, pool *sql.DB) error {
 	go func() { failed <- listener.ListenAndServe() }()
 	go vaults.CheckProviders()
 
-	log.Info("keep: ready", slog.String("mode", string(config.Mode)), slog.String("address", config.URL), slog.String("listen", config.Listen))
+	log.Info("server: ready", slog.String("mode", string(config.Mode)), slog.String("address", config.URL), slog.String("listen", config.Listen))
 
 	select {
 	case err := <-failed:

@@ -1,9 +1,9 @@
-name: keep
+name: windgate-server
 
 services:
   sync:
     build: .
-    image: keep
+    image: windgate-server
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

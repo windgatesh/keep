@@ -17,7 +17,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	"github.com/windgatesh/keep/server/db"
+	"github.com/windgatesh/server/server/db"
 )
 
 const (

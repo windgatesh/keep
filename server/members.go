@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/windgatesh/keep/server/db/gen"
+	"github.com/windgatesh/server/server/db/gen"
 )
 
 var ErrNoMember = errors.New("there is no member with that id")

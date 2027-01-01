@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/windgatesh/keep/server"
+	"github.com/windgatesh/server/server"
 )
 
 var errMismatch = errors.New("the passwords don't match")

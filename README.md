@@ -1,4 +1,4 @@
-# Windgate Keep
+# Windgate Server
 
 The server that keeps [Windgate](https://github.com/windgatesh/windgate) in sync between devices. You host it. Hosts, passwords and private keys are encrypted on the device with a key that never reaches the server.
 
@@ -25,15 +25,15 @@ In both modes each person has their own vault. Shared vaults, permissions by gro
 
 | Variable | |
 | --- | --- |
-| `KEEP_MODE` | `personal` or `business`. Required, and Windgate shows it when people sign in. |
-| `KEEP_ORGANIZATION` | Name of the company, shown in Windgate. Required in `business`. |
-| `KEEP_URL` | Public address of the server. Required. |
-| `KEEP_ACCOUNTS` | `true` or `false`, to change what the mode decides. |
-| `KEEP_PROVIDERS` | Short names of your providers, such as `entra,google`. |
-| `KEEP_PROVIDER_<NAME>_…` | `NAME`, `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET` and `ALLOW` of each one. |
-| `KEEP_LISTEN` | `:8080` by default. |
-| `KEEP_DATA` | `/data` in the image. |
-| `KEEP_TOKEN_LIFETIME` | `10m` by default. |
+| `WINDGATE_MODE` | `personal` or `business`. Required, and Windgate shows it when people sign in. |
+| `WINDGATE_ORGANIZATION` | Name of the company, shown in Windgate. Required in `business`. |
+| `WINDGATE_URL` | Public address of the server. Required. |
+| `WINDGATE_ACCOUNTS` | `true` or `false`, to change what the mode decides. |
+| `WINDGATE_PROVIDERS` | Short names of your providers, such as `entra,google`. |
+| `WINDGATE_PROVIDER_<NAME>_…` | `NAME`, `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET` and `ALLOW` of each one. |
+| `WINDGATE_LISTEN` | `:8080` by default. |
+| `WINDGATE_DATA` | `/data` in the image. |
+| `WINDGATE_TOKEN_LIFETIME` | `10m` by default. |
 
 ## Backups
 
