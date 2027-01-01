@@ -8,7 +8,9 @@ Your provider only talks to this server, never to the devices, so every one is s
 - Redirect address: `https://sync.example.com/oauth/callback`
 - ID tokens signed with RS256 or ES256
 
-Then give it a short name and add it to `.env`. You can have several at once:
+Then fill in the rest in the setup page or in **Sign-in**. You can connect several.
+
+If you keep the settings in `.env`, give it a short name and write it there:
 
 ```sh
 WINDGATE_PROVIDERS=okta,google
